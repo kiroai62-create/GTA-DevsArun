@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="Quayside Rush: a top-down getaway-driver game. Run parcels, passengers and hot cargo across a harbor city, outrun the police and tune your ride.">
+  <meta name="theme-color" content="#0f1220">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Quayside Rush</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="preload" href="assets/fonts/russoone-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f1220; overscroll-behavior: none; }
+    #game { position: fixed; inset: 0; }
+  </style>
+  <!-- Yandex Games serves the SDK at /sdk.js for hosted games -->
+  <script src="/sdk.js"></script>
+</head>
+<body>
+  <div id="game"></div>
+  <script src="game.js"></script>
+  <script src="wrapper.js"></script>
+</body>
+</html>
