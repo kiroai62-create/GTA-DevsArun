@@ -1,0 +1,12 @@
+{
+  "advertisement": {
+    "interstitial": {
+      "placementFallback": "job_break",
+      "placements": [{ "id": "job_break" }]
+    },
+    "rewarded": {
+      "placementFallback": "second_chance",
+      "placements": [{ "id": "second_chance" }]
+    }
+  }
+}
