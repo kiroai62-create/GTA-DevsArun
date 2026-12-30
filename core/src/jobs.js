@@ -4,7 +4,7 @@ import { rand, dist, clamp } from './util.js';
 import { C } from './palette.js';
 import { t } from './i18n.js';
 import { Ped } from './entities.js';
-import { PED_COLORS } from './palette.js';
+import { PED_COLORS, SKINS } from './palette.js';
 
 const STORY = ['parcel', 'fare', 'hot', 'chain'];
 const BASE_PAY = { parcel: 180, fare: 220, hot: 460, chain: 520 };
@@ -143,7 +143,7 @@ export class Jobs {
     // passenger waits on the sidewalk next to the curb spot
     const nx = -Math.sin(st.angle);
     const ny = Math.cos(st.angle);
-    const ped = new Ped(st.x + nx * 20, st.y + ny * 20, PED_COLORS[Math.floor(rand() * PED_COLORS.length)], '#d9a77e');
+    const ped = new Ped(st.x + nx * 20, st.y + ny * 20, PED_COLORS[Math.floor(rand() * PED_COLORS.length)], SKINS[1]);
     ped.state = 'wait';
     ped.keep = true;
     ped.ai = { ring: 0, s: 0, dir: 1, speed: 40, returning: false };

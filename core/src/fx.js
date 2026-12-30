@@ -1,6 +1,6 @@
 // Particles, skid marks, floating text, screen flash and camera shake.
 
-import { rand, clamp } from './util.js';
+import { rand, clamp, rgba } from './util.js';
 import { C } from './palette.js';
 
 const MAX_PARTS = 360;
@@ -29,7 +29,7 @@ export class Fx {
     this.parts.push(p);
   }
 
-  smoke(x, y, vx = 0, vy = 0, color = 'rgba(200,206,226,0.5)', size = 6) {
+  smoke(x, y, vx = 0, vy = 0, color = rgba(C.mist, 0.5), size = 6) {
     this.add({ kind: 'smoke', x, y, vx: vx + rand.range(-14, 14), vy: vy + rand.range(-14, 14), life: rand.range(0.6, 1.1), size, color, alpha: 0.55, drag: 2 });
   }
 

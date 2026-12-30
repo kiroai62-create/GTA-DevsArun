@@ -2,11 +2,10 @@
 
 import { Car, Ped } from './entities.js';
 import { clamp, wrapAngle, rand, dist2 } from './util.js';
-import { CAR_COLORS, PED_COLORS, C } from './palette.js';
+import { CAR_COLORS, PED_COLORS, SKINS, C } from './palette.js';
 import { LANE_OFF, SIDEWALK } from './world.js';
 
 const CIV_TYPES = ['sedan', 'sedan', 'hatch', 'hatch', 'coupe', 'van'];
-const SKINS = ['#f1c9a5', '#d9a77e', '#b07a52', '#7d5236', '#5a3a26'];
 
 export class Traffic {
   constructor(game) {

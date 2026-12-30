@@ -28,7 +28,7 @@ export const W = {
   treeLight: mix(C.ink, C.teal, 0.58),
   marking: 'rgba(232,236,246,0.42)',
   markingAmber: 'rgba(255,181,71,0.55)',
-  shadow: 'rgba(8,10,18,0.45)',
+  shadow: 'rgba(15,18,32,0.5)',
   wallLit: mix(C.slate, C.mist, 0.18),
   wallDark: mix(C.ink, C.slate, 0.7),
   window: 'rgba(255,181,71,0.75)',
@@ -54,6 +54,15 @@ export const CAR_COLORS = [
   mix(C.amber, C.ink, 0.55),
   mix(C.mist, C.teal, 0.25),
   mix(C.slate, C.ink, 0.3),
+];
+
+// Skin tones: warm palette mixes only.
+export const SKINS = [
+  mix(C.amber, C.mist, 0.55),
+  mix(C.amber, C.mist, 0.25),
+  mix(C.amber, C.coral, 0.25),
+  mix(C.amber, C.ink, 0.45),
+  mix(C.coral, C.ink, 0.62),
 ];
 
 export const PED_COLORS = [

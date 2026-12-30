@@ -47,12 +47,12 @@ export function carSprite(type, len, wid, color, opts = {}) {
   const L = len / 2;
   const Wd = wid / 2;
   const body = opts.wrecked ? mix(C.ink, C.slate, 0.6) : color;
-  const outline = mix(C.ink, '#000000', 0.3);
+  const outline = C.ink;
   const glass = opts.wrecked ? mix(C.ink, C.slate, 0.3) : mix(C.ink, C.teal, 0.22);
   const glassHi = rgba(C.mist, 0.22);
 
   // wheels peeking out
-  ctx.fillStyle = mix(C.ink, '#000000', 0.4);
+  ctx.fillStyle = C.ink;
   const wx = L * 0.62;
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
@@ -73,9 +73,9 @@ export function carSprite(type, len, wid, color, opts = {}) {
   roundRect(ctx, -L, -Wd, len, wid, corner);
   ctx.clip();
   const g = ctx.createLinearGradient(0, -Wd, 0, Wd);
-  g.addColorStop(0, 'rgba(255,255,255,0.18)');
-  g.addColorStop(0.5, 'rgba(255,255,255,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.22)');
+  g.addColorStop(0, rgba(C.mist, 0.2));
+  g.addColorStop(0.5, rgba(C.mist, 0));
+  g.addColorStop(1, rgba(C.ink, 0.3));
   ctx.fillStyle = g;
   ctx.fillRect(-L, -Wd, len, wid);
   ctx.restore();
@@ -123,7 +123,7 @@ export function carSprite(type, len, wid, color, opts = {}) {
   roundRect(ctx, roofBack, -cw, roofFront - roofBack, cw * 2, 2.5);
   ctx.fillStyle = body;
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.fillStyle = rgba(C.mist, 0.1);
   ctx.fillRect(roofBack + 1, -cw + 1, roofFront - roofBack - 2, cw * 0.8);
   // glass glint
   ctx.fillStyle = glassHi;
@@ -168,7 +168,7 @@ export function carSprite(type, len, wid, color, opts = {}) {
   }
   if (opts.wrecked) {
     // scorch marks
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillStyle = rgba(C.ink, 0.45);
     ctx.beginPath();
     ctx.ellipse(L * 0.5, 0, L * 0.35, Wd * 0.7, 0, 0, Math.PI * 2);
     ctx.fill();

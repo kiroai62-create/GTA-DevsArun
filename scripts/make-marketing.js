@@ -61,21 +61,22 @@ function compose(bg, s) {
   const portrait = s.layout === 'portrait';
   const unit = Math.min(s.w, s.h) / 22;
   return `<!doctype html><html><head><style>
-    @font-face { font-family: 'Russo One'; src: url('${font('russoone-latin.woff2')}'); }
-    @font-face { font-family: 'Rubik'; src: url('${font('rubik-latin.woff2')}'); font-weight: 300 800; }
+    @font-face { font-family: 'QR Display'; src: url('${font('sofiaxc-latin.woff2')}'); font-weight: 500 900; }
+    @font-face { font-family: 'QR Text'; src: url('${font('sofia-latin.woff2')}'); font-weight: 400 700; }
     html,body{margin:0;width:${s.w}px;height:${s.h}px;overflow:hidden;background:#0f1220}
     .bg{position:absolute;inset:0;background:url(data:image/png;base64,${bg}) ${portrait ? 'center/cover' : 'left center/auto 100%'} no-repeat}
     .shade{position:absolute;inset:0;background:${portrait ? 'linear-gradient(180deg, rgba(15,18,32,.88) 0%, rgba(15,18,32,.35) 38%, rgba(15,18,32,0) 60%)' : 'linear-gradient(90deg, rgba(15,18,32,.9) 0%, rgba(15,18,32,.55) 40%, rgba(15,18,32,0) 65%)'}}
     .brand{position:absolute;${portrait ? `left:0;right:0;top:${unit * 2.2}px;text-align:center;display:flex;flex-direction:column;align-items:center` : `left:${unit * 1.6}px;top:50%;transform:translateY(-50%)`};font-size:${unit}px;color:#e8ecf6}
-    .logo{display:inline-flex;flex-direction:column;line-height:.9;transform:skewX(-8deg)}
-    .l1,.l2{font-family:'Russo One';font-size:${portrait ? 3.1 : 2.6}em}
-    .l1{text-shadow:0 .06em 0 #2a3048,0 .12em 0 rgba(0,0,0,.35)}
-    .l2{color:#ffb547;display:flex;align-items:center;gap:.18em;text-shadow:0 .06em 0 #a86c14,0 .12em 0 rgba(0,0,0,.35)}
-    .st{display:inline-flex;flex-direction:column;gap:.09em}.st i{display:block;height:.12em;border-radius:.06em}
-    .st i:nth-child(1){width:1.4em;background:#3ad1c3}.st i:nth-child(2){width:1em;margin-left:.4em;background:#ffb547}.st i:nth-child(3){width:.6em;margin-left:.8em;background:#ff4d6a}
-    .tag{font-family:Rubik;font-weight:500;font-size:1.05em;margin-top:.9em;color:rgba(232,236,246,.85);max-width:16em}
+    .logo{display:inline-flex;flex-direction:column;align-items:${portrait ? 'center' : 'flex-start'};line-height:.82;font-size:${portrait ? 1.15 : 1}em;filter:drop-shadow(.06em .1em 0 rgba(15,18,32,.85)) drop-shadow(.1em .3em .6em rgba(15,18,32,.55))}
+    .l1{font-family:'QR Display';font-weight:700;font-size:1.5em;letter-spacing:.52em;margin-right:-.52em;padding-left:.12em;color:#e8ecf6}
+    .l2{font-family:'QR Display';font-weight:900;font-size:6.2em;letter-spacing:.01em;margin-top:.02em;background:linear-gradient(180deg,#f9c373 0%,#ffb547 55%,#ab7c39 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+    .route{display:flex;align-items:center;gap:.3em;width:100%;margin-top:.25em;height:.9em}
+    .route i{flex:1;height:.22em;background:repeating-linear-gradient(90deg,#3ad1c3 0 .5em,transparent .5em .85em);border-radius:.11em}
+    .route b{width:.9em;height:.9em;flex:none;background:#3ad1c3;clip-path:polygon(30% 0,100% 0,100% 100%,30% 100%,0 70%,0 30%);position:relative}
+    .route b::after{content:'';position:absolute;left:22%;top:50%;width:.2em;height:.2em;margin-top:-.1em;border-radius:50%;background:#0f1220}
+    .tag{font-family:'QR Text';font-weight:500;font-size:1.05em;margin-top:1.1em;text-shadow:0 .08em .3em rgba(15,18,32,.8);color:rgba(232,236,246,.85);max-width:26em}
   </style></head><body><div class="bg"></div><div class="shade"></div>
-  <div class="brand"><div class="logo"><span class="l1">QUAYSIDE</span><span class="l2">RUSH<span class="st"><i></i><i></i><i></i></span></span></div>
+  <div class="brand"><div class="logo"><span class="l1">QUAYSIDE</span><span class="l2">RUSH</span><span class="route"><i></i><b></b></span></div>
   ${s.w >= 800 ? '<div class="tag">Drive the jobs. Lose the heat. Own the harbor.</div>' : ''}</div></body></html>`;
 }
 

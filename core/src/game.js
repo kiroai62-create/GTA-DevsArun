@@ -12,8 +12,8 @@ import { Jobs } from './jobs.js';
 import { SaveStore, rankFor, RANK_JOBS, UPGRADES, upgradeCost } from './save.js';
 import { UI } from './ui.js';
 import { t, setLanguage } from './i18n.js';
-import { C, CAR_COLORS } from './palette.js';
-import { clamp, damp, wrapAngle, dist, rand, formatCash, lerp } from './util.js';
+import { C, CAR_COLORS, SKINS } from './palette.js';
+import { clamp, damp, wrapAngle, dist, rand, formatCash, lerp, rgba } from './util.js';
 
 const STEP = 1 / 60;
 const MAX_STEPS = 5;
@@ -29,7 +29,7 @@ const noopProvider = {
 class Player {
   constructor(game) {
     this.g = game;
-    this.ped = new Ped(0, 0, C.amber, '#d9a77e');
+    this.ped = new Ped(0, 0, C.amber, SKINS[1]);
     this.ped.isPlayer = true;
     this.car = null;
     this.ownCar = null;
@@ -879,7 +879,7 @@ export class GameCore {
       c.step(dt);
       if (c.wrecked) {
         c.wreckTime += dt;
-        if (c.wreckTime < 6 && this.traffic.inView(c.x, c.y) && Math.random() < 0.3) this.fx.smoke(c.x, c.y, 0, -10, 'rgba(40,44,62,0.6)', 8);
+        if (c.wreckTime < 6 && this.traffic.inView(c.x, c.y) && Math.random() < 0.3) this.fx.smoke(c.x, c.y, 0, -10, rgba(C.slate, 0.6), 8);
       }
       const impact = collideCarStatic(c, this.world);
       if (impact > 110) this.onCarImpact(c, null, impact, c._hitNx, c._hitNy);

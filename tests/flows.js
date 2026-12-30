@@ -86,7 +86,7 @@ const ok = (cond, msg) => {
     await page.waitForTimeout(1600);
     const dbg = await core((g) => { const j = g.jobs.current(); const s = j && j.stages[j.stage]; const p = g.player.pos(); return { state: g.state, res: g.lastResult && g.lastResult.kind, stage: j && j.stage, stars: g.heat.stars, d: s ? Math.hypot(s.x - p.x, s.y - p.y) : -1, sp: g.player.speed(), foot: !g.player.car }; });
     if (dbg.state !== 'result' || dbg.res !== 'complete') console.log('DEBUG', JSON.stringify(dbg));
-    ok((await page.$('.screen.is-open .badge:not(.fail)')) !== null, `${label}: job completes and shows the result screen`);
+    ok((await page.$('.screen.is-open .result-head .tag.solid')) !== null, `${label}: job completes and shows the result screen`);
     await shot(`result-${label}`);
     await page.click('.screen.is-open [data-a="next"]');
     await page.waitForTimeout(500);

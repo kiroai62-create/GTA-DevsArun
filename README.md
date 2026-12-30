@@ -65,5 +65,5 @@ node scripts/serve.js platforms/crazygames/dist 8080
 
 ## Credits
 
-- Fonts: [Russo One](https://fonts.google.com/specimen/Russo+One) and [Rubik](https://fonts.google.com/specimen/Rubik), SIL Open Font License 1.1 (license files ship with the fonts).
+- Fonts: [Sofia Sans Extra Condensed](https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed) (display) and [Sofia Sans](https://fonts.google.com/specimen/Sofia+Sans) (text), SIL Open Font License 1.1 (license files ship with the fonts).
 - All art, icons, music and sound effects are original to this project and generated in code.

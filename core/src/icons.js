@@ -1,44 +1,84 @@
-// Custom icon set: 24px grid, 2px stroke, round caps/joins, no fills except
-// where noted. Every icon in the UI comes from here so weights always match.
+// Quayside Rush icon set.
+// House style: 24px grid, 2px stroke, square caps with mitred joins, cut (chamfered)
+// corners instead of rounded ones, echoing the shipping containers and cargo tags of
+// the harbor. A second "duotone" layer (.d) fills key shapes at 25% of the current color.
+// Every icon, badge and pin in the game is drawn from this file.
+
+const D = (d) => `<path class="d" d="${d}"/>`;
+const S = (d) => `<path d="${d}"/>`;
 
 const P = {
-  play: '<path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none"/>',
-  pause: '<path d="M9 5v14M15 5v14"/>',
-  wrench: '<path d="M12.6 11.4 4.8 19.2"/><path d="M19.4 9.2a4.6 4.6 0 1 1-4.6-4.6"/><path d="M14.8 4.6v4.6h4.6"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/><circle cx="12" cy="12" r="6.4"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8M12 17.2v.1"/>',
-  music: '<path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
-  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
-  touch: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11l4.6.9a2 2 0 0 1 1.6 2.3l-.8 4.3a2 2 0 0 1-2 1.5H11a2 2 0 0 1-1.6-.8L6 14.6a1.5 1.5 0 0 1 2.2-2L9 13.4"/>',
-  star: '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
-  starFill: '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor"/>',
-  cash: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
-  rank: '<path d="M6 14l6-5 6 5M6 19l6-5 6 5M6 9l6-5 6 5"/>',
-  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  box: '<path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"/><path d="M4 7.5 12 11l8-3.5M12 11v9"/>',
-  person: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
-  bolt: '<path d="M13 3 6 13.5h5L10 21l8-11h-5z"/>',
-  flag: '<path d="M6 21V4M6 4.5h11l-2.5 4 2.5 4H6"/>',
-  car: '<path d="M5 16.5V12l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4.5"/><path d="M4 12h16v4.5H4z"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="16" cy="16.5" r="1.5"/>',
-  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3z"/>',
-  close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  back: '<path d="M15 5l-7 7 7 7"/>',
-  next: '<path d="M9 5l7 7-7 7"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  home: '<path d="M4 11 12 4l8 7M6.5 9v10h11V9"/>',
-  shield: '<path d="M12 3.5 5 6v6c0 4.2 3 7.3 7 8.5 4-1.2 7-4.3 7-8.5V6z"/>',
-  tire: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5"/>',
-  engine: '<path d="M4 10h3l2-2h5l2 2h2v2h2v4h-2v2h-3l-2 2H9v-2H7l-1-2H4z"/>',
-  snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
-  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>',
-  horn: '<path d="M4 10v4h3l7 4V6L7 10z"/><path d="M17.5 9.5c.8.7 1.2 1.6 1.2 2.5s-.4 1.8-1.2 2.5"/>',
-  brake: '<path d="M7 6.5l5 5 5-5M7 12.5l5 5 5-5"/>',
-  drift: '<path d="M4 17c3-1 4-4 7-4s4 3 9 2"/><path d="M5 11c2.5-.6 3.5-3 6-3 2.2 0 3.3 1.7 6 1.5"/>',
-  reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/>',
-  key: '<rect x="3" y="7" width="18" height="10" rx="2"/>',
+  play: D('M7 4.5 19.5 12 7 19.5z') + S('M7 4.5 19.5 12 7 19.5z'),
+  pause: D('M6 5h4v14H6zM14 5h4v14h-4z') + S('M6 5h4v14H6zM14 5h4v14h-4z'),
+  // spanner with a hex jaw
+  wrench: D('M15.5 3.5l4.9 2.8v3.4l-2.6 1.5-2.3-1.3-1.2 1.2-8.1 8.1-2.2-2.2 8.1-8.1 1.2-1.2-1.3-2.3z') + S('M15.5 3.5l4.9 2.8v3.4l-2.6 1.5-2.3-1.3-9.3 9.3-2.2-2.2 9.3-9.3-1.3-2.3z'),
+  // gear built from a chamfered octagon
+  gear: D('M9 3h6l1 2.6 2.6 1L21 9v6l-2.4 1.4-1 2.6L15 21H9l-1-2.6-2.6-1L3 15V9l2.4-1.4 1-2.6z') + S('M9 3h6l1 2.6 2.6 1L21 9v6l-2.4 1.4-1 2.6L15 21H9l-1-2.6-2.6-1L3 15V9l2.4-1.4 1-2.6z') + S('M10.5 9h3l1.5 1.5v3L13.5 15h-3L9 13.5v-3z'),
+  // speech bubble with a question mark, chamfered
+  help: D('M6 4h12l2 2v9l-2 2h-7l-4 3.5V17H6l-2-2V6z') + S('M6 4h12l2 2v9l-2 2h-7l-4 3.5V17H6l-2-2V6z') + S('M10 8.6c.4-1 1.1-1.4 2-1.4 1.2 0 2 .7 2 1.7 0 1.5-2 1.6-2 3.1M12 14v.01'),
+  music: D('M9 6l10-2.5v3L9 9z') + S('M9 17.5V6l10-2.5v11.5M9 9l10-2.5') + D('M4 15.5h5v4H4zM14 13.5h5v4h-5z') + S('M4 15.5h5v4H4zM14 13.5h5v4h-5z'),
+  speaker: D('M3.5 9h4L13 4.5v15L7.5 15h-4z') + S('M3.5 9h4L13 4.5v15L7.5 15h-4z') + S('M16 9.5l1.5 2.5-1.5 2.5M19 7l2.5 5-2.5 5'),
+  touch: D('M8.5 11V4.5h3V11l5.5 1 1.5 1.5-1 6.5-1.5 1.5H11l-5-5.5 1.5-1.5 1 .9') + S('M8.5 13.4V4.5h3V11l5.5 1 1.5 1.5-1 6.5-1.5 1.5H11l-5-5.5 1.5-1.5z'),
+  // siren beacon (heat)
+  beacon: D('M7 11a5 5 0 0 1 10 0v5H7z') + S('M7 16v-5a5 5 0 0 1 10 0v5M4.5 16h15v3.5h-15zM12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4'),
+  cash: D('M2.5 6.5h19v11h-19z') + S('M4.5 6.5h15l2 2v7l-2 2h-15l-2-2v-7z') + S('M10 9.5h4l1 1v3l-1 1h-4l-1-1v-3z'),
+  // rank: stacked chevrons
+  rank: D('M5 10l7-5 7 5v3l-7-5-7 5z') + S('M5 10l7-5 7 5v3l-7-5-7 5zM5 18l7-5 7 5'),
+  clock: D('M8 3.5h8L20.5 8v8L16 20.5H8L3.5 16V8z') + S('M8 3.5h8L20.5 8v8L16 20.5H8L3.5 16V8z') + S('M12 7.5V12l3 2'),
+  // cargo crate with stencil band
+  box: D('M3.5 7.5h17v12h-17z') + S('M5.5 4.5h13l2 3v12h-17v-12z') + S('M3.5 7.5h17M10 11.5h4'),
+  person: D('M9.5 3.5h5l1 1v4l-1 1h-5l-1-1v-4z') + S('M9.5 3.5h5l1 1v4l-1 1h-5l-1-1v-4zM4.5 20.5v-4l3-3h9l3 3v4'),
+  bolt: D('M13.5 2.5 5 13.5h6l-1.5 8 9-11.5h-6z') + S('M13.5 2.5 5 13.5h6l-1.5 8 9-11.5h-6z'),
+  // drop flag on a post with a notch
+  flag: D('M6.5 4h12l-3 4.5 3 4.5h-12z') + S('M6.5 21.5V3M6.5 4h12l-3 4.5 3 4.5h-12'),
+  car: D('M4.5 12l2-5.5h11l2 5.5z') + S('M3.5 17.5V12l2.5-6h12l2.5 6v5.5zM3.5 12h17') + S('M6.5 17.5v2.5h3v-2.5M14.5 17.5v2.5h3v-2.5M6.5 14.5h2M15.5 14.5h2'),
+  video: D('M3 6h11l2 2v8l-2 2H3z') + S('M3 6h11l2 2v8l-2 2H3zM16 10.5l5-3v9l-5-3'),
+  close: S('M6 6l12 12M18 6 6 18'),
+  back: S('M14.5 5l-7 7 7 7'),
+  next: S('M9.5 5l7 7-7 7'),
+  check: S('M4.5 12.5l5 5L19.5 7'),
+  // harbor home: a warehouse gable
+  home: D('M4 11l8-6.5 8 6.5v9H4z') + S('M2.5 12 12 4.5l9.5 7.5M4.5 10.5V20h15v-9.5M10 20v-5h4v5'),
+  shield: D('M12 3l7.5 2.5v6c0 4.5-3 7.8-7.5 9.5-4.5-1.7-7.5-5-7.5-9.5v-6z') + S('M12 3l7.5 2.5v6c0 4.5-3 7.8-7.5 9.5-4.5-1.7-7.5-5-7.5-9.5v-6z') + S('M9 12l2 2 4-4'),
+  // tire with tread blocks
+  tire: D('M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7z') + S('M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7z') + S('M10.5 9h3L15 10.5v3L13.5 15h-3L9 13.5v-3zM12 3v3M12 18v3M3 12h3M18 12h3'),
+  // engine block with intake
+  engine: D('M6 9h10l2 2h2.5v5H18l-2 2.5H6z') + S('M6 9h10l2 2h2.5v5H18l-2 2.5H6zM6 12H3.5v3H6M9 9V6.5h5V9M9.5 4.5h4'),
+  // frost crystal: "cool head"
+  snow: S('M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5M4 10.5l3.3.9-.9 3.3M20 13.5l-3.3-.9.9-3.3'),
+  // flip phone (Juno's messages)
+  phone: D('M7.5 2.5h9v19h-9z') + S('M9 2.5h6l1.5 1.5v16l-1.5 1.5H9L7.5 20V4zM7.5 6.5h9M7.5 16.5h9M11 19h2'),
+  horn: D('M3.5 9.5h3.5l8-5v15l-8-5H3.5z') + S('M3.5 9.5h3.5l8-5v15l-8-5H3.5zM18 9l2 3-2 3'),
+  brake: S('M6.5 6l5.5 5.5L17.5 6M6.5 12.5 12 18l5.5-5.5'),
+  // drift: rear arcs of a sliding tyre
+  drift: S('M4 17c2.5 0 4-3.5 7.5-3.5S16 17 20 15.5M4.5 10c2.5 0 3.5-3 6.5-3s4 2.7 7.5 2') + D('M18 4.5h3v3.5h-3z'),
+  reset: S('M5 12a7 7 0 1 0 2.1-5L4.5 9.5M4.5 4.5v5h5'),
+  key: D('M3 7h18v10H3z') + S('M5 7h14l2 2v6l-2 2H5l-2-2V9z') + S('M7 12h10'),
+  pin: D('M6 3h12l2 2v10l-8 6.5L4 15V5z') + S('M6 3h12l2 2v10l-8 6.5L4 15V5z'),
 };
 
 export function icon(name, cls = '') {
   const body = P[name] || '';
-  return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="4" aria-hidden="true">${body}</svg>`;
 }
+
+/**
+ * Cargo-tag badge: the game's signature shape (a shipping tag with a punched
+ * eyelet and a cut corner). Used for job icons, result badges, Juno's avatar,
+ * workshop items and the how-to cards.
+ */
+export function tag(name, cls = '') {
+  return `<span class="tag ${cls}"><svg class="tag-bg" viewBox="0 0 48 48" aria-hidden="true">
+    <path class="tag-shape" d="M10 3h30l5 5v32l-5 5H10L3 38V10z"/>
+    <path class="tag-edge" d="M10 3h30l5 5v32l-5 5H10L3 38V10z" fill="none"/>
+    <circle class="tag-hole" cx="10.5" cy="10.5" r="2.6"/>
+  </svg>${name ? icon(name) : ''}</span>`;
+}
+
+/** Raw path data for canvas use (map pins). */
+export const PIN_ICON_PATHS = {
+  box: ['M5.5 4.5h13l2 3v12h-17v-12z', 'M3.5 7.5h17M10 11.5h4'],
+  person: ['M9.5 3.5h5l1 1v4l-1 1h-5l-1-1v-4z', 'M4.5 20.5v-4l3-3h9l3 3v4'],
+  bolt: ['M13.5 2.5 5 13.5h6l-1.5 8 9-11.5h-6z'],
+  flag: ['M6.5 21.5V3', 'M6.5 4h12l-3 4.5 3 4.5h-12'],
+};

@@ -1,7 +1,7 @@
 // DOM UI: loading screen, menus, HUD, dialogs and touch controls.
 
 import css from './ui.css';
-import { icon } from './icons.js';
+import { icon, tag } from './icons.js';
 import { t, getLanguage } from './i18n.js';
 import { UPGRADES, upgradeCost, RANK_JOBS } from './save.js';
 import { formatCash, formatTime, clamp } from './util.js';
@@ -14,7 +14,7 @@ function el(html) {
   return tpl.content.firstElementChild;
 }
 
-const LOGO = `<div class="logo" aria-label="Quayside Rush"><span class="l1">QUAYSIDE</span><span class="l2">RUSH<span class="stripes"><i></i><i></i><i></i></span></span></div>`;
+const LOGO = `<div class="logo" aria-label="Quayside Rush"><span class="l1">QUAYSIDE</span><span class="l2">RUSH</span><span class="route"><i></i><b></b></span></div>`;
 
 export class UI {
   constructor(game, container) {
@@ -54,9 +54,10 @@ export class UI {
     if (!document.fonts || !document.fonts.load) return;
     const sample = 'QUAYSIDE RUSH $0123 Прогрев';
     const loads = [
-      document.fonts.load(`1em "Russo One"`, sample),
-      document.fonts.load(`400 1em Rubik`, sample),
-      document.fonts.load(`600 1em Rubik`, sample),
+      document.fonts.load(`800 1em "QR Display"`, sample),
+      document.fonts.load(`900 1em "QR Display"`, sample),
+      document.fonts.load(`400 1em "QR Text"`, sample),
+      document.fonts.load(`700 1em "QR Text"`, sample),
     ];
     // never let a slow font request hold the game hostage
     await Promise.race([Promise.all(loads).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
@@ -190,8 +191,8 @@ export class UI {
     this.hud = el(`<div class="hud" aria-hidden="true">
       <div class="hud-tl">
         <div class="pill cash">${icon('cash')}<span data-h="cash">$0</span></div>
-        <div class="rankchip"><span>${esc(t('rank'))}</span> <b data-h="rank"></b></div>
-        <div class="panel juno"><div class="av">J</div><p data-h="juno"></p></div>
+        <div class="rankchip">${icon('rank')}<span>${esc(t('rank'))}</span><b data-h="rank"></b></div>
+        <div class="panel juno">${tag('phone', 'solid')}<p data-h="juno"></p></div>
       </div>
       <div class="panel jobcard" data-h="jobcard">
         <div class="jico" data-h="jico"></div>
@@ -204,7 +205,7 @@ export class UI {
       </div>
       <div class="hud-tr">
         <div class="pill heat" data-h="heat">
-          <div class="stars" data-h="stars">${[0, 1, 2, 3, 4].map(() => icon('starFill')).join('')}</div>
+          <div class="heatbar" data-h="stars" aria-label="${esc(t('heat'))}">${icon('beacon')}<div class="segs">${'<i></i>'.repeat(5)}</div></div>
           <div class="hlabel" data-h="hlabel" hidden><span data-h="htext"></span><div class="hbar" data-h="hbar"><i data-h="hfill"></i></div></div>
         </div>
         <button type="button" class="btn icon-btn pe" data-a="pause" aria-label="${esc(t('paused'))}">${icon('pause')}</button>
@@ -229,7 +230,7 @@ export class UI {
     const q = (k) => this.hud.querySelector(`[data-h="${k}"]`);
     this.h = {};
     for (const k of ['cash', 'rank', 'juno', 'jobcard', 'jico', 'jtitle', 'jobj', 'comfort', 'comfortbar', 'timer', 'heat', 'stars', 'hlabel', 'htext', 'hbar', 'hfill', 'minimap', 'carhp', 'hpbar', 'speed', 'prompt', 'ptext', 'toasts', 'hint']) this.h[k] = q(k);
-    this.h.starIcons = Array.from(this.h.stars.children);
+    this.h.starIcons = Array.from(this.h.stars.querySelectorAll('.segs i'));
     this.h.junoCard = this.hud.querySelector('.juno');
     this.h.cashPill = this.hud.querySelector('.cash');
     this.mctx = this.h.minimap.getContext('2d');
@@ -250,8 +251,7 @@ export class UI {
   onJobStart(job) {
     this.blurFocus();
     this.h.jtitle.textContent = job.title;
-    this.h.jico.innerHTML = icon(job.icon);
-    this.h.jico.classList.toggle('hot', job.type === 'hot');
+    this.h.jico.innerHTML = tag(job.icon, job.type === 'hot' ? 'coral' : '');
     this.h.comfort.hidden = job.type !== 'fare';
     this.hudCache = {};
   }
@@ -348,7 +348,10 @@ export class UI {
         });
       }
       const hs = g.heat;
-      set('stars', hs.stars, (v) => this.h.starIcons.forEach((s, i) => s.classList.toggle('on', i < v)));
+      set('stars', hs.stars, (v) => {
+        this.h.starIcons.forEach((s, i) => s.classList.toggle('on', i < v));
+        this.h.stars.classList.toggle('on', v > 0);
+      });
       let label = '';
       let frac = 0;
       let bust = false;
@@ -641,15 +644,15 @@ export class UI {
 
   // how to play
   buildHowTo() {
-    const step = (ico, title, body) => `<div class="step"><div class="sico">${icon(ico)}</div><div><h3>${esc(title)}</h3><p>${esc(body)}</p></div></div>`;
+    const step = (ico, title, body) => `<div class="step">${tag(ico, 'amber')}<div><h3>${esc(title)}</h3><p>${esc(body)}</p></div></div>`;
     const k = (s) => `<span class="kbd dark">${esc(s)}</span>`;
-    const d = el(`<div class="screen modal" role="dialog" aria-modal="true"><div class="panel dialog wide">
+    const d = el(`<div class="screen modal howto" role="dialog" aria-modal="true"><div class="panel dialog wide">
       <div class="dialog-head"><h2 class="dialog-title">${esc(t('howToPlay'))}</h2>
         <button type="button" class="btn icon-btn" data-a="close" aria-label="${esc(t('back'))}">${icon('close')}</button></div>
       <div class="steps">
         ${step('phone', t('howTo1Title'), t('howTo1'))}
         ${step('clock', t('howTo2Title'), t('howTo2'))}
-        ${step('star', t('howTo3Title'), t('howTo3'))}
+        ${step('beacon', t('howTo3Title'), t('howTo3'))}
         ${step('drift', t('howTo4Title'), t('howTo4'))}
       </div>
       <div class="steps">
@@ -726,7 +729,7 @@ export class UI {
         const pips = Array.from({ length: u.max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
         const label = maxed ? t('maxed') : `${t('buy')} · ${formatCash(cost)}`;
         return `<div class="up ${just === key ? 'just' : ''}">
-          <div class="up-head"><div class="sico">${icon(ico)}</div><div><h3>${esc(t(name))}</h3><p>${esc(t(desc))}</p></div></div>
+          <div class="up-head">${tag(ico)}<div><h3>${esc(t(name))}</h3><p>${esc(t(desc))}</p></div></div>
           <div class="pips">${pips}</div>
           <button type="button" class="btn ${maxed ? '' : afford ? 'btn-buy' : ''}" data-u="${key}" ${maxed || !afford ? 'aria-disabled="true"' : ''}>${icon(maxed ? 'check' : 'wrench')}<span>${esc(label)}</span></button>
         </div>`;
@@ -781,7 +784,7 @@ export class UI {
       ];
       if (r.job.type === 'fare') lines.push([t('tip'), pay.tip]);
       if (pay.style > 0) lines.push([t('styleBonus'), pay.style]);
-      p.innerHTML = `<div class="result-head"><div class="badge">${icon('check')}</div>
+      p.innerHTML = `<div class="result-head">${tag('check', 'solid lg')}
           <h2 class="dialog-title">${esc(t('jobComplete'))}</h2><p class="dialog-sub">${esc(r.job.title)}</p></div>
         <div class="lines">
           ${lines.map(([l, v]) => `<div class="line"><span>${esc(l)}</span><b data-v="${v}">$0</b></div>`).join('')}
@@ -808,7 +811,7 @@ export class UI {
       let reward = '';
       if (rewarded && r.kind === 'busted' && r.bail > 0) reward = this.btn(t('watchAdLawyer'), 'video', 'btn-reward btn-block', 'data-a="reward" data-r="lawyer"');
       if (rewarded && r.kind === 'timeup' && r.canExtend) reward = this.btn(t('watchAdTime'), 'video', 'btn-reward btn-block', 'data-a="reward" data-r="extend"');
-      p.innerHTML = `<div class="result-head"><div class="badge fail">${icon(ico)}</div>
+      p.innerHTML = `<div class="result-head">${tag(ico, 'coral lg')}
           <h2 class="dialog-title">${esc(title)}</h2><p class="dialog-sub">${esc(body)}</p></div>
         ${reward}
         <div class="row">${this.btn(t('mainMenu'), 'home', '', 'data-a="menu"')}${this.btn(r.kind === 'busted' && r.bail > 0 ? t('payBail', { cost: formatCash(r.bail) }) : t('retry'), 'next', reward ? '' : 'btn-primary pulse', 'data-a="next"')}</div>`;
