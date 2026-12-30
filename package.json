@@ -1,0 +1,15 @@
+{
+  "name": "quayside-rush",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quayside Rush: a top-down getaway-driver game for the browser.",
+  "scripts": {
+    "build": "node scripts/build-all.js",
+    "dev": "node scripts/serve.js core"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "playwright": "1.49"
+  }
+}

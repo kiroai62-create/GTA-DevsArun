@@ -1,0 +1,69 @@
+# Quayside Rush
+
+A top-down getaway-driver game for the browser. You drive for Juno, a fixer in the harbor city of Port Halden: run parcels, ferry passengers and move hot cargo against the clock, shake off the police, and spend your pay on tuning in Juno's workshop.
+
+![Cover](marketing/cover-1280x720.png)
+
+## What's in the game
+
+- **One hand-built city** (generated from a fixed seed, so it is the same every time): downtown towers, old-town rows, hillside houses, a park, a civic plaza, a container yard with a gantry crane, docks, piers and the waterfront.
+- **Living streets**: lane-following traffic that yields, honks and gets spooked; pedestrians on every sidewalk; parked cars you can take.
+- **Drive or walk**: get out anywhere, take any civilian car (taking an occupied one draws heat), and repair at Juno's garage.
+- **Four job types**: Parcel Run, Passenger (a comfort meter turns smooth driving into tips), Hot Cargo (the drop only opens once you lose the police) and Express Route (three stops; each stop adds time).
+- **Heat**: up to five stars. Ramming cruisers, knocking pedestrians over (they get back up) and carjacking raise it. Break line of sight to cool off; stop next to a cruiser for too long and you are busted.
+- **Style pay**: drifts and near misses pay out on the spot.
+- **Progression**: six ranks, tighter timers and better-paying jobs as you rank up, and four upgrade tracks (engine, tires, roll cage, "cool head").
+- **Controls**: keyboard, gamepad and touch (one-thumb stick plus brake, drift, car and horn buttons). Text is in English and Russian.
+
+The game has no weapons. It keeps the genre's open-city chase loop without the violence, so the same build is acceptable on family-oriented portals.
+
+## Repository layout
+
+```
+core/                 platform-agnostic game (no portal SDK references)
+  src/                engine, simulation, UI, audio (all synthesized), i18n
+  assets/             fonts (OFL), icon
+  index.html          standalone page
+platforms/<name>/     index.html + wrapper.js (+ config) per portal; dist/ is built, gitignored
+scripts/build-all.js  builds core, then every platform bundle into platforms/<name>/dist
+scripts/make-icons.js, make-marketing.js   icon PNGs and store art from real game frames
+tests/                headless Playwright tests (smoke, full flows, autopilot, platform wrappers)
+marketing/            covers, thumbnails, screenshots, 512 px icon
+```
+
+Each `release/<name>` branch holds only that platform's built output, ready to zip and upload.
+
+## Core lifecycle API
+
+Wrappers talk to the game only through `window.QuaysideRush`:
+
+```js
+QuaysideRush.onLoadStart(cb); QuaysideRush.onLoadProgress(cb); QuaysideRush.onLoadComplete(cb);
+QuaysideRush.onGameplayStart(cb); QuaysideRush.onGameplayPause(cb); QuaysideRush.onGameplayResume(cb);
+QuaysideRush.onLevelStart(cb); QuaysideRush.onLevelComplete(cb); QuaysideRush.onGameOver(cb); QuaysideRush.onHappyMoment(cb);
+QuaysideRush.setAdProvider({ preroll(done), interstitial(done), rewarded(onSuccess, onFail), isRewardedAvailable() });
+QuaysideRush.requestRewardedAd(onSuccess, onFail);
+QuaysideRush.pause(reason); QuaysideRush.resume(reason); QuaysideRush.setMuted(bool);
+QuaysideRush.init(container, { language, storage: { load(), save(str) }, muted });
+```
+
+The core pauses itself and suspends audio around every ad call, and it has timeouts so an SDK that never answers cannot lock up the game.
+
+## Build and test
+
+```bash
+npm install
+npx playwright install chromium         # tests only
+node scripts/build-all.js               # core + all 7 platforms -> platforms/*/dist
+node scripts/build-all.js --test        # test build (exposes internals to tests only)
+node tests/flows.js                     # every job type, bust, time-up, rewarded, workshop, saves, tab hide
+node tests/platforms.js                 # SDK call sequence per wrapper (mocked) + boot with live SDKs
+node tests/autodrive.js                 # autopilot drives jobs through traffic to check timer fairness
+node tests/smoke.js build/core 800 450  # screenshots at a given size (add 1 for touch)
+node scripts/serve.js platforms/crazygames/dist 8080
+```
+
+## Credits
+
+- Fonts: [Russo One](https://fonts.google.com/specimen/Russo+One) and [Rubik](https://fonts.google.com/specimen/Rubik), SIL Open Font License 1.1 (license files ship with the fonts).
+- All art, icons, music and sound effects are original to this project and generated in code.

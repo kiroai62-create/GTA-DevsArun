@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- Playgama Bridge must be the first script, loaded synchronously. -->
+  <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
+  <!-- @@CORE_HEAD -->
+</head>
+<body>
+  <div id="game"></div>
+  <!-- game.js only defines the API; nothing is loaded or drawn until wrapper.js
+       has finished bridge.initialize() and calls QuaysideRush.init(). -->
+  <script src="game.js"></script>
+  <script src="wrapper.js"></script>
+</body>
+</html>
