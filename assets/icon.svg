@@ -1,43 +1,59 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Palette only: ink #0f1220, slate #2a3048, mist #e8ecf6, amber #ffb547,
+       teal #3ad1c3, coral #ff4d6a, plus exact mixes (see ui.css tokens). -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2a3048"/>
       <stop offset="1" stop-color="#0f1220"/>
     </linearGradient>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffc977"/>
-      <stop offset="1" stop-color="#e89a2c"/>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f9c373"/>
+      <stop offset=".55" stop-color="#ffb547"/>
+      <stop offset="1" stop-color="#ab7c39"/>
     </linearGradient>
+    <clipPath id="plate"><rect width="512" height="512" rx="104"/></clipPath>
   </defs>
   <rect width="512" height="512" rx="104" fill="url(#bg)"/>
-  <!-- road with dashed centre line -->
-  <g transform="rotate(-32 256 256)">
-    <rect x="-60" y="196" width="632" height="120" fill="#1a1f33"/>
-    <g fill="#e8ecf6" opacity=".35">
-      <rect x="-40" y="252" width="44" height="8" rx="4"/>
-      <rect x="40" y="252" width="44" height="8" rx="4"/>
-      <rect x="430" y="252" width="44" height="8" rx="4"/>
-      <rect x="510" y="252" width="44" height="8" rx="4"/>
+  <g clip-path="url(#plate)">
+    <!-- street with kerbs and worn centre dashes, lit from the top-left -->
+    <rect x="0" y="176" width="512" height="160" fill="#1b2032"/>
+    <rect x="0" y="168" width="512" height="8" fill="#9297a8" opacity=".5"/>
+    <rect x="0" y="336" width="512" height="8" fill="#0f1220"/>
+    <g fill="#e8ecf6" opacity=".22">
+      <rect x="18" y="252" width="40" height="8"/>
+      <rect x="452" y="252" width="40" height="8"/>
     </g>
-    <!-- speed stripes -->
-    <rect x="70" y="212" width="120" height="14" rx="7" fill="#3ad1c3"/>
-    <rect x="104" y="249" width="96" height="14" rx="7" fill="#ffb547"/>
-    <rect x="132" y="286" width="62" height="14" rx="7" fill="#ff4d6a"/>
-    <!-- car, top-down, facing right -->
-    <g transform="translate(316 256)">
-      <rect x="-104" y="-50" width="208" height="100" rx="26" fill="#0b0d18" transform="translate(8 10)" opacity=".5"/>
-      <rect x="-104" y="-50" width="208" height="100" rx="26" fill="url(#body)" stroke="#0b0d18" stroke-width="6"/>
-      <path d="M44 -36 L44 36 L6 42 L6 -42 Z" fill="#17304a"/>
-      <path d="M-46 -42 L-46 42 L-78 34 L-78 -34 Z" fill="#17304a"/>
-      <rect x="-46" y="-42" width="52" height="84" rx="10" fill="#ffbd5a"/>
-      <rect x="-46" y="-12" width="52" height="8" fill="#0f1220" opacity=".55"/>
-      <rect x="-46" y="6" width="52" height="8" fill="#0f1220" opacity=".55"/>
-      <rect x="46" y="-12" width="54" height="8" fill="#0f1220" opacity=".55"/>
-      <rect x="46" y="6" width="54" height="8" fill="#0f1220" opacity=".55"/>
-      <rect x="90" y="-40" width="10" height="18" rx="4" fill="#fff4dc"/>
-      <rect x="90" y="22" width="10" height="18" rx="4" fill="#fff4dc"/>
-      <rect x="-102" y="-40" width="8" height="16" rx="3" fill="#ff4d6a"/>
-      <rect x="-102" y="24" width="8" height="16" rx="3" fill="#ff4d6a"/>
+    <!-- GPS route: dotted teal line ending in a cargo tag -->
+    <g fill="#3ad1c3">
+      <rect x="70" y="402" width="14" height="14"/>
+      <rect x="104" y="402" width="14" height="14"/>
+      <rect x="138" y="402" width="14" height="14"/>
+      <rect x="172" y="402" width="14" height="14"/>
+      <rect x="206" y="402" width="14" height="14"/>
+      <rect x="240" y="402" width="14" height="14"/>
+      <rect x="274" y="402" width="14" height="14"/>
+      <rect x="308" y="402" width="14" height="14"/>
+    </g>
+    <path d="M352 384h58l10 10v30l-10 10h-58l-10-10v-30z" fill="#3ad1c3"/>
+    <circle cx="358" cy="396" r="5" fill="#0f1220"/>
+    <!-- car, top-down, facing right; shadow falls down-right -->
+    <g transform="translate(262 256)">
+      <rect x="-128" y="-58" width="256" height="116" rx="30" fill="#0f1220" opacity=".55" transform="translate(10 12)"/>
+      <rect x="-128" y="-58" width="256" height="116" rx="30" fill="url(#body)" stroke="#0f1220" stroke-width="6"/>
+      <!-- windscreen and rear glass -->
+      <path d="M52 -40 L52 40 L22 48 L22 -48 Z" fill="#22273c"/>
+      <path d="M-50 -48 L-50 48 L-76 40 L-76 -40 Z" fill="#22273c"/>
+      <path d="M46 -36 L46 -12 L28 -9 L28 -40 Z" fill="#66d8d0" opacity=".35"/>
+      <!-- roof with racing stripe -->
+      <rect x="-50" y="-48" width="72" height="96" rx="10" fill="#f9c373"/>
+      <rect x="-128" y="-9" width="78" height="18" fill="#0f1220" opacity=".7"/>
+      <rect x="52" y="-9" width="74" height="18" fill="#0f1220" opacity=".7"/>
+      <!-- lights -->
+      <rect x="112" y="-48" width="12" height="22" rx="4" fill="#e8ecf6"/>
+      <rect x="112" y="26" width="12" height="22" rx="4" fill="#e8ecf6"/>
+      <rect x="-126" y="-46" width="10" height="20" rx="3" fill="#ff4d6a"/>
+      <rect x="-126" y="26" width="10" height="20" rx="3" fill="#ff4d6a"/>
     </g>
   </g>
+  <rect x="3" y="3" width="506" height="506" rx="101" fill="none" stroke="#e8ecf6" stroke-opacity=".08" stroke-width="6"/>
 </svg>
