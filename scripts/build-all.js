@@ -100,7 +100,7 @@ async function buildCore() {
   // CSS is bundled as text; minify it too
   const js = fs.readFileSync(path.join(OUT_CORE, 'game.js'), 'utf8');
   fs.writeFileSync(path.join(OUT_CORE, 'game.js'), js);
-  copyDir(path.join(CORE, 'assets'), path.join(OUT_CORE, 'assets'), (s) => !s.endsWith('.txt') || s.includes('OFL'));
+  copyDir(path.join(CORE, 'assets'), path.join(OUT_CORE, 'assets'), (s) => !s.endsWith('.txt') || s.includes('OFL') || s.includes('LICENSE'));
   const html = fs.readFileSync(path.join(CORE, 'index.html'), 'utf8').replace('<!-- @@CORE_HEAD -->', CORE_HEAD);
   fs.writeFileSync(path.join(OUT_CORE, 'index.html'), html);
   const bytes = fs.statSync(path.join(OUT_CORE, 'game.js')).size;
