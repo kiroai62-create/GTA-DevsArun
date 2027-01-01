@@ -51,6 +51,87 @@ export function carSprite(type, len, wid, color, opts = {}) {
   const glass = opts.wrecked ? mix(C.ink, C.slate, 0.3) : mix(C.ink, C.teal, 0.22);
   const glassHi = rgba(C.mist, 0.22);
 
+  if (type === 'bike') {
+    // motorbike: tyres fore and aft, tank, seat and handlebar; the rider sits on top when driven
+    ctx.fillStyle = C.ink;
+    roundRect(ctx, L - 8, -1.6, 8, 3.2, 1.4);
+    ctx.fill();
+    roundRect(ctx, -L, -1.8, 8, 3.6, 1.4);
+    ctx.fill();
+    roundRect(ctx, -L * 0.55, -Wd * 0.45, L * 1.2, Wd * 0.9, 2.5);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+    ctx.fillStyle = mix(C.ink, C.slate, 0.4);
+    roundRect(ctx, -L * 0.5, -Wd * 0.3, L * 0.55, Wd * 0.6, 2);
+    ctx.fill();
+    ctx.strokeStyle = mix(C.slate, C.mist, 0.5);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(L * 0.45, -Wd + 0.5);
+    ctx.lineTo(L * 0.52, Wd - 0.5);
+    ctx.stroke();
+    ctx.fillStyle = opts.wrecked ? mix(C.slate, C.ink, 0.4) : mix(C.mist, C.amber, 0.2);
+    ctx.fillRect(L - 2, -1.2, 1.6, 2.4);
+    const out = { canvas: c, ox: pad + len / 2, oy: pad + wid / 2, scale: S };
+    cache.set(key, out);
+    return out;
+  }
+  if (type === 'truck') {
+    // box truck: cab up front, a tall cargo box behind with roof ribs
+    ctx.fillStyle = C.ink;
+    for (const sx of [L * 0.62, -L * 0.35, -L * 0.62]) {
+      for (const sy of [-1, 1]) {
+        roundRect(ctx, sx - 4.5, sy * Wd - (sy > 0 ? 2.5 : 0.5), 9, 3, 1.2);
+        ctx.fill();
+      }
+    }
+    const cab = L * 0.42;
+    roundRect(ctx, L - cab, -Wd + 1, cab, wid - 2, 4);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+    ctx.fillStyle = glass;
+    ctx.fillRect(L - 7, -Wd + 3, 4, wid - 6);
+    ctx.fillStyle = glassHi;
+    ctx.fillRect(L - 6.5, -Wd + 4, 1.2, wid * 0.3);
+    roundRect(ctx, -L, -Wd, len - cab - 2, wid, 2);
+    ctx.fillStyle = mix(C.mist, C.slate, 0.18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = rgba(C.ink, 0.18);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = -L + 6; x < L - cab - 4; x += 6) {
+      ctx.moveTo(x, -Wd + 1);
+      ctx.lineTo(x, Wd - 1);
+    }
+    ctx.stroke();
+    ctx.fillStyle = body;
+    ctx.fillRect(-L + 4, -2.5, len - cab - 10, 5);
+    ctx.fillStyle = opts.wrecked ? mix(C.slate, C.ink, 0.4) : mix(C.mist, C.amber, 0.2);
+    roundRect(ctx, L - 3.2, -Wd + 3, 2.6, 4.2, 1);
+    ctx.fill();
+    roundRect(ctx, L - 3.2, Wd - 7.2, 2.6, 4.2, 1);
+    ctx.fill();
+    ctx.fillStyle = opts.wrecked ? mix(C.slate, C.ink, 0.4) : mix(C.coral, C.ink, 0.15);
+    ctx.fillRect(-L + 0.6, -Wd + 2, 2, 4);
+    ctx.fillRect(-L + 0.6, Wd - 6, 2, 4);
+    if (opts.wrecked) {
+      ctx.fillStyle = rgba(C.ink, 0.45);
+      ctx.beginPath();
+      ctx.ellipse(L * 0.6, 0, L * 0.3, Wd * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const out = { canvas: c, ox: pad + len / 2, oy: pad + wid / 2, scale: S };
+    cache.set(key, out);
+    return out;
+  }
+
   // wheels peeking out
   ctx.fillStyle = C.ink;
   const wx = L * 0.62;

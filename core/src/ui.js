@@ -215,7 +215,7 @@ export class UI {
         <div class="carhp" data-h="carhp">${icon('car')}<div class="bar"><i data-h="hpbar"></i></div></div>
       </div>
       <div class="hud-br"><div class="speed"><span data-h="speed">0</span><small>KM/H</small></div></div>
-      <div class="panel prompt" data-h="prompt"><span class="kbd">E</span><span data-h="ptext"></span></div>
+      <div class="panel prompt pe" data-h="prompt" role="button" tabindex="-1"><span class="kbd" data-h="pkey">E</span><span data-h="ptext"></span></div>
       <div class="toasts" data-h="toasts"></div>
       <div class="panel hint" data-h="hint">
         <div class="hk kb"><span class="kbd dark">W</span><span class="kbd dark">A</span><span class="kbd dark">S</span><span class="kbd dark">D</span>${esc(t('ctlDrive'))}</div>
@@ -229,13 +229,19 @@ export class UI {
     this.root.appendChild(this.hud);
     const q = (k) => this.hud.querySelector(`[data-h="${k}"]`);
     this.h = {};
-    for (const k of ['cash', 'rank', 'juno', 'jobcard', 'jico', 'jtitle', 'jobj', 'comfort', 'comfortbar', 'timer', 'heat', 'stars', 'hlabel', 'htext', 'hbar', 'hfill', 'minimap', 'carhp', 'hpbar', 'speed', 'prompt', 'ptext', 'toasts', 'hint']) this.h[k] = q(k);
+    for (const k of ['cash', 'rank', 'juno', 'jobcard', 'jico', 'jtitle', 'jobj', 'comfort', 'comfortbar', 'timer', 'heat', 'stars', 'hlabel', 'htext', 'hbar', 'hfill', 'minimap', 'carhp', 'hpbar', 'speed', 'prompt', 'pkey', 'ptext', 'toasts', 'hint']) this.h[k] = q(k);
     this.h.starIcons = Array.from(this.h.stars.querySelectorAll('.segs i'));
     this.h.junoCard = this.hud.querySelector('.juno');
     this.h.cashPill = this.hud.querySelector('.cash');
     this.mctx = this.h.minimap.getContext('2d');
     this.bind(this.hud, '[data-a="pause"]', () => this.openPause());
     this.bind(this.hud, '[data-a="hint-x"]', () => this.hideQuickHint());
+    // the interaction prompt doubles as a button on touch screens
+    this.h.prompt.addEventListener('pointerdown', (e) => {
+      if (!this.interactKind) return;
+      e.preventDefault();
+      this.g.input.press(this.interactKind === 'recoverCar' ? 'recover' : 'enter');
+    });
   }
 
   showHud(on) {
@@ -254,6 +260,16 @@ export class UI {
     this.h.jico.innerHTML = tag(job.icon, job.type === 'hot' ? 'coral' : '');
     this.h.comfort.hidden = job.type !== 'fare';
     this.hudCache = {};
+  }
+
+  onFreeRoam() {
+    this.blurFocus();
+    this.h.jtitle.textContent = t('freeRoamTitle');
+    this.h.jico.innerHTML = tag('roam', '');
+    this.h.comfort.hidden = true;
+    this.hudCache = {};
+    this.h.timer.textContent = '';
+    this.h.timer.classList.remove('low');
   }
 
   setObjective(text, color) {
@@ -300,8 +316,13 @@ export class UI {
 
   setInteract(kind) {
     const on = !!kind;
+    this.interactKind = kind;
     this.h.prompt.classList.toggle('is-on', on);
-    if (on) this.h.ptext.textContent = t(kind);
+    this.h.prompt.classList.toggle('recover', kind === 'recoverCar');
+    if (on) {
+      this.h.ptext.textContent = t(kind);
+      this.h.pkey.textContent = kind === 'recoverCar' ? 'R' : 'E';
+    }
     if (this.carBtn) {
       this.carBtn.classList.toggle('is-hot', kind === 'enterCar' || kind === 'stealCar');
       this.carBtn.style.opacity = on ? '1' : '.35';
@@ -400,6 +421,7 @@ export class UI {
       <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
       <div class="tbtns">
         <button type="button" class="tbtn small" data-t="horn" aria-label="${esc(t('ctlHorn'))}">${icon('horn')}</button>
+        <button type="button" class="tbtn small radio" data-t="radio" aria-label="${esc(t('ctlRadio'))}">${icon('radio')}</button>
         <button type="button" class="tbtn car" data-t="enter" aria-label="${esc(t('ctlEnter'))}">${icon('car')}</button>
         <button type="button" class="tbtn" data-t="brake" aria-label="brake">${icon('brake')}</button>
         <button type="button" class="tbtn big" data-t="drift" aria-label="${esc(t('ctlHandbrake'))}">${icon('drift')}</button>
@@ -587,15 +609,23 @@ export class UI {
 
   // settings
   buildSettings() {
-    const d = el(`<div class="screen modal" role="dialog" aria-modal="true"><div class="panel dialog">
+    const d = el(`<div class="screen modal" role="dialog" aria-modal="true"><div class="panel dialog settings-dlg">
       <div class="dialog-head"><h2 class="dialog-title">${esc(t('settings'))}</h2>
         <button type="button" class="btn icon-btn" data-a="close" aria-label="${esc(t('back'))}">${icon('close')}</button></div>
-      <div>
+      <div class="setlist">
         <div class="setting"><div class="lab">${icon('music')}<span>${esc(t('music'))}</span></div><button type="button" class="switch" role="switch" data-s="music" aria-label="${esc(t('music'))}"></button></div>
         <div class="setting"><div class="lab">${icon('speaker')}<span>${esc(t('sfx'))}</span></div><button type="button" class="switch" role="switch" data-s="sfx" aria-label="${esc(t('sfx'))}"></button></div>
         <div class="setting"><div class="lab">${icon('touch')}<span>${esc(t('touchControls'))}</span></div>
           <div class="seg" data-s="touch">
             <button type="button" data-v="auto">${esc(t('auto'))}</button><button type="button" data-v="on">${esc(t('on'))}</button><button type="button" data-v="off">${esc(t('off'))}</button>
+          </div></div>
+        <div class="setting"><div class="lab">${icon('map')}<span>${esc(t('minimap'))}</span></div>
+          <div class="seg" data-s="map">
+            <button type="button" data-v="rotate">${esc(t('mapRotate'))}</button><button type="button" data-v="north">${esc(t('mapNorth'))}</button>
+          </div></div>
+        <div class="setting"><div class="lab">${icon('radio')}<span>${esc(t('radio'))}</span></div>
+          <div class="seg" data-s="radio">
+            <button type="button" data-v="0">Quay 97.1</button><button type="button" data-v="1">Lowtide 88.4</button><button type="button" data-v="2">${esc(t('off'))}</button>
           </div></div>
       </div>
       <div class="row">
@@ -623,6 +653,21 @@ export class UI {
         this.g.audio.click();
       });
     }
+    for (const b of d.querySelectorAll('[data-s="map"] button')) {
+      b.addEventListener('click', () => {
+        this.g.setSetting('map', b.dataset.v);
+        this.g.audio.click();
+        this.refreshSettings();
+      });
+    }
+    for (const b of d.querySelectorAll('[data-s="radio"] button')) {
+      b.addEventListener('click', () => {
+        this.g.audio.unlock();
+        this.g.setSetting('radio', Number(b.dataset.v));
+        this.g.audio.click();
+        this.refreshSettings();
+      });
+    }
     for (const b of d.querySelectorAll('[data-s="touch"] button')) {
       b.addEventListener('click', () => {
         this.g.setSetting('touch', b.dataset.v);
@@ -640,6 +685,8 @@ export class UI {
     d.querySelector('[data-s="music"]').setAttribute('aria-checked', String(!!s.music));
     d.querySelector('[data-s="sfx"]').setAttribute('aria-checked', String(!!s.sfx));
     for (const b of d.querySelectorAll('[data-s="touch"] button')) b.setAttribute('aria-pressed', String(b.dataset.v === s.touch));
+    for (const b of d.querySelectorAll('[data-s="map"] button')) b.setAttribute('aria-pressed', String(b.dataset.v === s.map));
+    for (const b of d.querySelectorAll('[data-s="radio"] button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === s.radio));
   }
 
   // how to play
@@ -663,6 +710,8 @@ export class UI {
             <div class="keys">${k('Space')}</div><span>${esc(t('ctlHandbrake'))}</span>
             <div class="keys">${k('E')}</div><span>${esc(t('ctlEnter'))}</span>
             <div class="keys">${k('H')}</div><span>${esc(t('ctlHorn'))}</span>
+            <div class="keys">${k('T')}</div><span>${esc(t('ctlRadio'))}</span>
+            <div class="keys">${k('R')}</div><span>${esc(t('ctlRecover'))}</span>
             <div class="keys">${k('Esc')}</div><span>${esc(t('ctlPause'))}</span>
           </div>
         </div>
@@ -791,7 +840,8 @@ export class UI {
           <div class="line total"><span>${esc(t('total'))}</span><b data-v="${pay.total}">$0</b></div>
         </div>
         ${r.rankUp ? `<div class="rankup">${icon('rank')}<span>${esc(t('rankUp'))} ${esc(t('rank' + r.rank))}</span></div>` : ''}
-        <div class="row">${this.btn(t('workshop'), 'wrench', '', 'data-a="shop"')}${this.btn(t('nextJob'), 'next', 'btn-primary pulse', 'data-a="next"')}</div>`;
+        <div class="row">${this.btn(t('workshop'), 'wrench', '', 'data-a="shop"')}${this.btn(t('freeRoam'), 'roam', '', 'data-a="roam"')}</div>
+        ${this.btn(t('nextJob'), 'next', 'btn-primary pulse btn-block', 'data-a="next"')}`;
       this.countUp(p);
       this.bind(p, '[data-a="next"]', () => {
         this.hideResult();
@@ -800,6 +850,10 @@ export class UI {
       this.bind(p, '[data-a="shop"]', () => {
         this.hideResult();
         this.g.continueFromResult('workshop');
+      });
+      this.bind(p, '[data-a="roam"]', () => {
+        this.hideResult();
+        this.g.continueFromResult('roam');
       });
     } else {
       const map = {

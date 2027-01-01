@@ -97,6 +97,7 @@ export class Renderer {
     this.drawEntities(ctx, game, alpha, v);
     this.drawLights(ctx, game, alpha, v);
     this.drawLampPosts(ctx, v, cam);
+    this.drawSignals(ctx, v, game);
     this.drawTrees(ctx, v, cam);
     this.drawBuildings(ctx, v, cam);
     this.drawCranes(ctx, v, cam);
@@ -316,6 +317,46 @@ export class Renderer {
     ctx.fillStyle = rgba(C.ink, 0.35);
     ctx.fillRect(EDGE, WATER_Y, WORLD_W - EDGE * 2, 6);
     ctx.lineCap = 'butt';
+  }
+
+  /** Signal heads at every signalled junction approach: [x, y, node, horizontal]. */
+  signalHeads() {
+    if (this._heads) return this._heads;
+    const out = [];
+    for (const n of this.world.nodes) {
+      if (!n.signal && n.links.length < 3) continue;
+      for (const id of n.links) {
+        const o = this.world.nodes[id];
+        const dx = Math.sign(o.x - n.x);
+        const dy = Math.sign(o.y - n.y);
+        // kerb corner on the right of traffic arriving from `o`
+        const x = n.x + dx * (ROAD_W / 2 + 10) + dy * (ROAD_W / 2 + 6);
+        const y = n.y + dy * (ROAD_W / 2 + 10) - dx * (ROAD_W / 2 + 6);
+        out.push({ x, y, node: n, horizontal: dx !== 0, dx, dy });
+      }
+    }
+    this._heads = out;
+    return out;
+  }
+
+  signalColor(state) {
+    return state === 'go' ? C.teal : state === 'amber' ? C.amber : C.coral;
+  }
+
+  drawSignals(ctx, v, game) {
+    if (!game.traffic || !game.traffic.lightState) return;
+    for (const h of this.signalHeads()) {
+      if (h.x < v.x0 - 20 || h.x > v.x1 + 20 || h.y < v.y0 - 20 || h.y > v.y1 + 20) continue;
+      const st = game.traffic.lightState(h.node, h.horizontal);
+      ctx.fillStyle = rgba(C.ink, 0.45);
+      ctx.fillRect(h.x - 2, h.y - 2, 8, 8);
+      ctx.fillStyle = mix(C.ink, C.slate, 0.4);
+      ctx.fillRect(h.x - 4, h.y - 4, 8, 8);
+      ctx.fillStyle = this.signalColor(st);
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 2.6, 0, TAU);
+      ctx.fill();
+    }
   }
 
   drawLampPosts(ctx, v, cam) {
@@ -766,6 +807,16 @@ export class Renderer {
     roundRect(ctx, -car.len / 2 + 3, -car.wid / 2 + 3, car.len, car.wid, 6);
     ctx.fill();
     ctx.drawImage(spr.canvas, -spr.ox, -spr.oy, spr.canvas.width / spr.scale, spr.canvas.height / spr.scale);
+    if (car.type === 'bike' && car.driver !== null && !car.wrecked) {
+      ctx.fillStyle = isPlayer ? C.amber : mix(C.slate, C.mist, 0.3);
+      ctx.beginPath();
+      ctx.ellipse(-3, 0, 4, 6.5, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = mix(C.ink, C.slate, 0.55);
+      ctx.beginPath();
+      ctx.arc(-2, 0, 3.4, 0, TAU);
+      ctx.fill();
+    }
     // brake lights
     if (car.braking && !car.wrecked) {
       ctx.fillStyle = C.coral;
@@ -1761,11 +1812,35 @@ export class Renderer {
     mctx.clip();
     mctx.fillStyle = W.grass;
     mctx.fillRect(0, 0, size, size);
-    const sx = (p.x - range / 2) * s;
-    const sy = (p.y - range / 2) * s;
+    // rotate with the player's heading (heading points up), or keep north up
+    const rotate = !game.save || game.save.data.settings.map !== 'north';
+    const rot = rotate ? -Math.PI / 2 - game.player.heading() : 0;
+    const cr = Math.cos(rot);
+    const sr = Math.sin(rot);
     mctx.imageSmoothingEnabled = true;
-    mctx.drawImage(mm.canvas, sx, sy, range * s, range * s, 0, 0, size, size);
-    const toMap = (x, y) => [(x - p.x) * k + size / 2, (y - p.y) * k + size / 2];
+    mctx.save();
+    mctx.translate(size / 2, size / 2);
+    mctx.rotate(rot);
+    const ext = rotate ? range * 0.75 : range / 2; // cover the corners when rotated
+    mctx.drawImage(mm.canvas, (p.x - ext) * s, (p.y - ext) * s, ext * 2 * s, ext * 2 * s, -ext * k, -ext * k, ext * 2 * k, ext * 2 * k);
+    mctx.restore();
+    const toMap = (x, y) => {
+      const dx = (x - p.x) * k;
+      const dy = (y - p.y) * k;
+      return [dx * cr - dy * sr + size / 2, dx * sr + dy * cr + size / 2];
+    };
+    // job offers in free roam
+    for (const o of game.offers || []) {
+      const [x, y] = toMap(o.x, o.y);
+      if (x < 6 || y < 6 || x > size - 6 || y > size - 6) continue;
+      mctx.fillStyle = o.color;
+      mctx.strokeStyle = C.ink;
+      mctx.lineWidth = 2;
+      mctx.beginPath();
+      mctx.arc(x, y, 4.5, 0, TAU);
+      mctx.fill();
+      mctx.stroke();
+    }
     // route
     if (game.route && game.route.length > 1) {
       mctx.strokeStyle = C.teal;
@@ -1824,7 +1899,7 @@ export class Renderer {
       mctx.stroke();
     }
     // player arrow
-    const a = game.player.heading();
+    const a = rotate ? -Math.PI / 2 : game.player.heading();
     mctx.save();
     mctx.translate(size / 2, size / 2);
     mctx.rotate(a);
@@ -1840,6 +1915,20 @@ export class Renderer {
     mctx.fill();
     mctx.stroke();
     mctx.restore();
+    if (rotate) {
+      // north marker riding the rim
+      const nx = size / 2 + -sr * -1 * (size / 2 - 11) * 1;
+      const ny = size / 2 + cr * -1 * (size / 2 - 11);
+      mctx.fillStyle = C.ink;
+      mctx.beginPath();
+      mctx.arc(nx, ny, 8, 0, TAU);
+      mctx.fill();
+      mctx.fillStyle = C.mist;
+      mctx.font = '800 11px "QR Display", sans-serif';
+      mctx.textAlign = 'center';
+      mctx.textBaseline = 'middle';
+      mctx.fillText('N', nx, ny + 0.5);
+    }
     mctx.restore();
     mctx.strokeStyle = rgba(C.mist, 0.18);
     mctx.lineWidth = 1.5;

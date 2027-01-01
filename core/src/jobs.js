@@ -73,18 +73,39 @@ export class Jobs {
     return clamp(this.g.save.data.jobs / 24, 0, 1);
   }
 
-  create() {
+  /** Job offers for free roam: markers around the city that start a job when driven into. */
+  makeOffers(n) {
+    const p = this.g.player.pos();
+    const out = [];
+    const rank = this.g.rank();
+    const pool = ['parcel', 'fare'];
+    if (rank >= 1 || this.g.save.data.storyStep >= 3) pool.push('hot');
+    if (rank >= 2 || this.g.save.data.storyStep >= 4) pool.push('chain');
+    // shuffle so each batch mixes job types
+    for (let k = pool.length - 1; k > 0; k--) {
+      const j = Math.floor(rand() * (k + 1));
+      [pool[k], pool[j]] = [pool[j], pool[k]];
+    }
+    for (let k = 0; k < n; k++) {
+      const type = pool[k % pool.length];
+      const s = this.pickSpot(p.x, p.y, 380, 1250, out);
+      out.push({ x: s.x, y: s.y, angle: s.angle, type, icon: ICONS[type], color: type === 'hot' ? C.coral : C.teal });
+    }
+    return out;
+  }
+
+  create(opts = {}) {
     const g = this.g;
     const save = g.save.data;
-    const story = save.storyStep < STORY.length;
-    const type = this.chooseType();
+    const story = !opts.type && save.storyStep < STORY.length;
+    const type = opts.type || this.chooseType();
     this.last2 = [this.last2 ? this.last2[1] : null, type];
     const diff = this.difficulty();
     const p = g.player.pos();
     const refSpeed = 215 + diff * 75; // expected average route speed, px/s
     const slack = story ? 22 : 16 - diff * 6;
     const stages = [];
-    const pick = this.pickSpot(p.x, p.y, 350, story && save.storyStep === 0 ? 700 : 900);
+    const pick = opts.at || this.pickSpot(p.x, p.y, 350, story && save.storyStep === 0 ? 700 : 900);
     stages.push({ kind: type === 'fare' ? 'board' : 'pickup', x: pick.x, y: pick.y, angle: pick.angle });
     let legLen = this.routeLength(p.x, p.y, pick.x, pick.y);
     const legs = [legLen];
@@ -166,7 +187,8 @@ export class Jobs {
     let icon = j.icon;
     if (j.type === 'parcel') text = st.kind === 'pickup' ? t('objPickParcel') : t('objDropParcel');
     else if (j.type === 'fare') {
-      if (st.kind === 'board') text = j.boardTimer > 0 ? t('objBoarding') : this.g.player.car ? t('objStopForFare') : t('objGetCar');
+      const car = this.g.player.car;
+      if (st.kind === 'board') text = j.boardTimer > 0 ? t('objBoarding') : car && car.type === 'bike' ? t('objNeedCar') : car ? t('objStopForFare') : t('objGetCar');
       else text = t('objDropFare');
     } else if (j.type === 'hot') {
       if (st.kind === 'pickup') text = t('objPickHot');
@@ -236,7 +258,7 @@ export class Jobs {
         }
         return null;
       }
-      if (car && !car.wrecked && dist(car.x, car.y, ped.x, ped.y) < 90 && car.speed < 45) {
+      if (car && !car.wrecked && car.type !== 'bike' && dist(car.x, car.y, ped.x, ped.y) < 90 && car.speed < 45) {
         j.boardTimer = 2.2;
         ped.state = 'boarding';
       }

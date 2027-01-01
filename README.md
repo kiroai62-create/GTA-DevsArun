@@ -8,13 +8,18 @@ A 3D getaway-driver game for the browser. You drive for Juno, a fixer in the har
 
 - **A lit 3D night city** (WebGL via three.js): office towers with lit floors, old-town rows with shopfronts and awnings, gabled hillside houses, rooftop plant, billboards, helipads, a working gantry crane, animated harbor water with lamp reflections, and a chase camera that eases in from slow skyline shots behind the menu. Devices without WebGL2 get the full game on the 2D renderer automatically (`?renderer=2d` forces it).
 - **One hand-built city** (generated from a fixed seed, so it is the same every time): downtown towers, old-town rows, hillside houses, a park, a civic plaza, a container yard with a gantry crane, docks, piers and the waterfront.
-- **Living streets**: lane-following traffic that yields, honks and gets spooked; pedestrians on every sidewalk; parked cars you can take.
+- **Living streets**: lane-following traffic that yields, honks and gets spooked; sedans, vans, box trucks and motorbikes; pedestrians on every sidewalk; parked cars and bikes you can take.
+- **Traffic signals**: every main junction runs a 7.5 s green / 2 s amber cycle, and traffic queues at red lights. Running a red light in front of a patrol car counts as a crime.
 - **Drive or walk**: get out anywhere, take any civilian car (taking an occupied one draws heat), and repair at Juno's garage.
 - **Four job types**: Parcel Run, Passenger (a comfort meter turns smooth driving into tips), Hot Cargo (the drop only opens once you lose the police) and Express Route (three stops; each stop adds time).
-- **Heat**: up to five stars. Ramming cruisers, knocking pedestrians over (they get back up) and carjacking raise it. Break line of sight to cool off; stop next to a cruiser for too long and you are busted.
+- **Heat**: up to five stars. Ramming cruisers, knocking pedestrians over (they get back up) and carjacking raise it. Crimes seen by a cruiser add more heat than unseen ones. A patrol car cruises the city at zero stars; at higher heat, cruisers search your last known position, wrecking one calls in backup, and from four stars the police set roadblocks ahead of you. Break line of sight to cool off, or hide in Juno's garage for a moment to clear heat. Stop next to a cruiser for too long and you are busted.
+- **Free roam**: after any job, drive the city freely and roll into one of three job markers to start the next job. Getting busted in free roam costs bail and sends you back to the garage.
+- **Car damage and recovery**: cars dent and smoke as they take damage. A stuck car can be flipped back onto the road (R, or the on-screen prompt).
+- **Radio**: two stations, Quay 97.1 (the adaptive score) and Lowtide 88.4 (lofi), or off. Press T in a car.
+- **Minimap**: rotates with your car or stays north-up (Settings), and shows the route, job markers and police.
 - **Style pay**: drifts and near misses pay out on the spot.
 - **Progression**: six ranks, tighter timers and better-paying jobs as you rank up, and four upgrade tracks (engine, tires, roll cage, "cool head").
-- **Controls**: keyboard, gamepad and touch (one-thumb stick plus brake, drift, car and horn buttons). Text is in English and Russian.
+- **Controls**: keyboard, gamepad and touch (one-thumb stick plus brake, drift, car, horn and radio buttons). Text is in English and Russian.
 
 The game has no weapons. It keeps the genre's open-city chase loop without the violence, so the same build is acceptable on family-oriented portals.
 
@@ -62,6 +67,8 @@ node scripts/build-all.js --test        # test build (exposes internals to tests
 node tests/flows.js                     # every job type, bust, time-up, rewarded, workshop, saves, tab hide
 node tests/platforms.js                 # SDK call sequence per wrapper (mocked) + boot with live SDKs
 node tests/autodrive.js                 # autopilot drives jobs through traffic to check timer fairness
+node tests/features.js                  # signals, police patrol/search/roadblocks/backup, safehouse, radio, free roam, recovery
+node tests/showcase.js                  # 3D screenshots of a junction, a roadblock and free roam
 node tests/smoke.js build/core 800 450  # screenshots at a given size (add 1 for touch)
 node tests/probe3d.js                   # 3D boot, self-tests (window.__omGame.runSelfTests) and chase screenshots
 node scripts/serve.js platforms/crazygames/dist 8080

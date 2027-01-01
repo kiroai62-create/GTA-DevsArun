@@ -19,6 +19,21 @@ const CHORDS = [
 const BASS = [45, 41, 36, 43];
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
+// In-car radio. Station 0 is the game's own adaptive score; station 1 is a
+// slower late-night track; station 2 switches the radio off.
+export const STATIONS = ['Quay 97.1', 'Lowtide 88.4', null];
+const LO_BPM = 78;
+const LO_BEAT = 60 / LO_BPM;
+const LO_LOOP = 8 * 4 * LO_BEAT;
+// D minor ii-V-I-vi colour: Dm9 - G13 - Cmaj9 - A7(b9), two bars each
+const LO_CHORDS = [
+  [50, 53, 57, 60, 64],
+  [43, 53, 57, 59, 64],
+  [48, 52, 55, 59, 62],
+  [45, 49, 55, 58, 61],
+];
+const LO_BASS = [38, 43, 36, 45];
+
 export class Audio {
   constructor() {
     this.ctx = null;
@@ -31,6 +46,30 @@ export class Audio {
     this.engine = null;
     this.listener = { x: 0, y: 0 };
     this.lastPlay = {};
+    this.station = 0;
+    this.inCar = false;
+  }
+
+  /** Advance to the next radio station; returns its name, or null when the radio is off. */
+  nextStation() {
+    this.setStation((this.station + 1) % STATIONS.length);
+    return STATIONS[this.station];
+  }
+
+  setStation(i) {
+    this.station = i;
+    if (i === 1) this.renderLofi();
+    this.applyStation();
+  }
+
+  /** Crossfade between the score, the late-night station and silence. */
+  applyStation(instant) {
+    if (!this.ready || !this.scoreBus) return;
+    const t = this.ctx.currentTime;
+    const st = this.inCar ? this.station : 0;
+    const k = instant ? 0.01 : 0.35;
+    this.scoreBus.gain.setTargetAtTime(st === 0 ? 1 : 0, t, k);
+    this.lofiBus.gain.setTargetAtTime(st === 1 ? 0.9 : 0, t, k);
   }
 
   /** Create the context. Must be called from a user gesture on some browsers; safe to call repeatedly. */
@@ -77,6 +116,8 @@ export class Audio {
     this.buildLoops();
     this.renderMusic();
     this.ready = true;
+    if (this.station === 1) this.renderLofi();
+    this.applyStation(true);
     this.applyMute(true);
   }
 
@@ -186,6 +227,10 @@ export class Audio {
   update(dt, s) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
+    if (s.inCar !== this.inCar) {
+      this.inCar = s.inCar;
+      this.applyStation();
+    }
     const e = this.engine;
     const target = s.inCar ? clamp(s.throttle, 0, 1) * 0.4 + s.speedFrac * 0.75 : 0;
     e.rpm += (target - e.rpm) * Math.min(1, dt * 6);
@@ -229,10 +274,161 @@ export class Audio {
   }
 
   // ---------------------------------------------------------------- music
+  /** Render `fn` twice into an offline context and keep the second pass, so tails wrap seamlessly. */
+  renderLoop(loop, fn) {
+    const rate = 44100;
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) return Promise.reject(new Error('no OfflineAudioContext'));
+    const total = Math.ceil(loop * 2 * rate);
+    const off = new OAC(2, total, rate);
+    const bus = off.createGain();
+    bus.connect(off.destination);
+    const nb = off.createBuffer(1, rate, rate);
+    const nd = nb.getChannelData(0);
+    for (let i = 0; i < rate; i++) nd[i] = Math.random() * 2 - 1;
+    for (let k = 0; k < 2; k++) fn(off, bus, k * loop, nb);
+    return off.startRendering().then((buf) => {
+      const start = Math.floor(loop * rate);
+      const len = Math.floor(loop * rate);
+      const out = this.ctx.createBuffer(2, len, rate);
+      for (let ch = 0; ch < 2; ch++) out.copyToChannel(buf.getChannelData(ch).subarray(start, start + len), ch);
+      return out;
+    });
+  }
+
+  renderLofi() {
+    if (this.lofiRequested || !this.ready) return;
+    this.lofiRequested = true;
+    this.renderLoop(LO_LOOP, (ctx, bus, t0, nb) => this.writeLofi(ctx, bus, t0, nb))
+      .then((buf) => {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(this.lofiBus);
+        src.start(this.ctx.currentTime + 0.05);
+      })
+      .catch(() => {
+        this.lofiRequested = false;
+      });
+  }
+
+  writeLofi(ctx, bus, t0, nb) {
+    const keys = ctx.createGain();
+    keys.gain.value = 0.11;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1500;
+    keys.connect(lp).connect(bus);
+    for (let c = 0; c < 4; c++) {
+      const start = t0 + c * 8 * LO_BEAT;
+      // electric-piano stabs: sine + soft triangle, pushed slightly behind the beat
+      for (let hit = 0; hit < 4; hit++) {
+        const at = start + [0, 2.5, 4, 6.5][hit] * LO_BEAT + 0.02;
+        const dur = hit % 2 ? LO_BEAT * 1.2 : LO_BEAT * 2.2;
+        for (const m of LO_CHORDS[c]) {
+          for (const type of ['sine', 'triangle']) {
+            const o = ctx.createOscillator();
+            o.type = type;
+            o.frequency.value = mtof(m + 12);
+            const g = ctx.createGain();
+            const v = type === 'sine' ? 0.2 : 0.07;
+            g.gain.setValueAtTime(0, at);
+            g.gain.linearRampToValueAtTime(v, at + 0.012);
+            g.gain.exponentialRampToValueAtTime(v * 0.35, at + 0.25);
+            g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+            o.connect(g).connect(keys);
+            o.start(at);
+            o.stop(at + dur + 0.05);
+          }
+        }
+      }
+      // round bass, root then fifth
+      for (let b = 0; b < 8; b += 2) {
+        const bt = start + b * LO_BEAT;
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = mtof(LO_BASS[c] + (b === 6 ? 7 : 0));
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, bt);
+        g.gain.linearRampToValueAtTime(0.3, bt + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, bt + LO_BEAT * 1.8);
+        o.connect(g).connect(bus);
+        o.start(bt);
+        o.stop(bt + LO_BEAT * 2);
+      }
+    }
+    // dusty drums: soft kick on 1 and the "and" of 2, brushed snare on 2 and 4
+    const beats = 32;
+    for (let b = 0; b < beats; b++) {
+      const t = t0 + b * LO_BEAT;
+      for (const kt of b % 4 === 0 ? [t] : b % 4 === 1 ? [t + LO_BEAT * 0.5] : []) {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(110, kt);
+        o.frequency.exponentialRampToValueAtTime(45, kt + 0.14);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, kt);
+        g.gain.linearRampToValueAtTime(0.42, kt + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.001, kt + 0.3);
+        o.connect(g).connect(bus);
+        o.start(kt);
+        o.stop(kt + 0.32);
+      }
+      if (b % 2 === 1) {
+        const n = ctx.createBufferSource();
+        n.buffer = nb;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = 2600;
+        f.Q.value = 0.6;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        n.connect(f).connect(g).connect(bus);
+        n.start(t, (b * 0.017) % 0.5);
+        n.stop(t + 0.3);
+      }
+      // swung shaker
+      for (const sw of [0, 0.58]) {
+        const ht = t + sw * LO_BEAT;
+        const n = ctx.createBufferSource();
+        n.buffer = nb;
+        const f = ctx.createBiquadFilter();
+        f.type = 'highpass';
+        f.frequency.value = 6500;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ht);
+        g.gain.linearRampToValueAtTime(sw ? 0.045 : 0.03, ht + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.001, ht + 0.06);
+        n.connect(f).connect(g).connect(bus);
+        n.start(ht, ((b * 2) * 0.031) % 0.5);
+        n.stop(ht + 0.07);
+      }
+    }
+    // vinyl crackle bed
+    const cr = ctx.createBufferSource();
+    cr.buffer = nb;
+    cr.loop = true;
+    const cf = ctx.createBiquadFilter();
+    cf.type = 'highpass';
+    cf.frequency.value = 3000;
+    const cg = ctx.createGain();
+    cg.gain.value = 0.012;
+    cr.connect(cf).connect(cg).connect(bus);
+    cr.start(t0);
+    cr.stop(t0 + LO_LOOP);
+  }
+
   renderMusic() {
     const rate = 44100;
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OAC) return;
+    this.scoreBus = this.ctx.createGain();
+    this.lofiBus = this.ctx.createGain();
+    this.lofiBus.gain.value = 0;
+    this.scoreBus.connect(this.musicBus);
+    this.lofiBus.connect(this.musicBus);
     // render two loops; keep the second so release tails from loop 1 wrap into its start
     const total = Math.ceil(LOOP * 2 * rate);
     const renderStem = (fn) => {
@@ -261,8 +457,8 @@ export class Audio {
         this.padGain.gain.value = 0.85;
         this.beatGain = this.ctx.createGain();
         this.beatGain.gain.value = 0;
-        this.padGain.connect(this.musicBus);
-        this.beatGain.connect(this.musicBus);
+        this.padGain.connect(this.scoreBus);
+        this.beatGain.connect(this.scoreBus);
         for (const [buf, gain] of [
           [p, this.padGain],
           [b, this.beatGain],

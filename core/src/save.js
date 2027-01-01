@@ -32,7 +32,7 @@ export function defaultSave() {
     best: 0,
     totalEarned: 0,
     upgrades: { engine: 0, grip: 0, armor: 0, cool: 0 },
-    settings: { music: true, sfx: true, touch: 'auto' },
+    settings: { music: true, sfx: true, touch: 'auto', radio: 0, map: 'rotate' },
     seenHowTo: false,
     storyStep: 0,
   };
@@ -57,6 +57,8 @@ export function sanitize(raw) {
   d.settings.music = bool(st.music, true);
   d.settings.sfx = bool(st.sfx, true);
   d.settings.touch = ['auto', 'on', 'off'].includes(st.touch) ? st.touch : 'auto';
+  d.settings.radio = [0, 1, 2].includes(st.radio) ? st.radio : 0;
+  d.settings.map = ['rotate', 'north'].includes(st.map) ? st.map : 'rotate';
   return d;
 }
 

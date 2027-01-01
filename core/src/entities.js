@@ -7,6 +7,8 @@ export const CAR_TYPES = {
   sedan: { len: 48, wid: 23, maxSpeed: 430, accel: 420, brake: 900, reverse: 170, grip: 12, steer: 3.0, mass: 1.1, health: 110 },
   hatch: { len: 40, wid: 21, maxSpeed: 400, accel: 450, brake: 900, reverse: 170, grip: 12.5, steer: 3.4, mass: 0.9, health: 90 },
   van: { len: 56, wid: 26, maxSpeed: 360, accel: 330, brake: 800, reverse: 150, grip: 11, steer: 2.5, mass: 1.6, health: 150 },
+  truck: { len: 72, wid: 28, maxSpeed: 310, accel: 250, brake: 700, reverse: 130, grip: 10, steer: 2.0, mass: 2.6, health: 230 },
+  bike: { len: 28, wid: 11, maxSpeed: 540, accel: 640, brake: 1050, reverse: 110, grip: 14.5, steer: 3.9, mass: 0.55, health: 60 },
   police: { len: 50, wid: 23, maxSpeed: 470, accel: 500, brake: 980, reverse: 190, grip: 13, steer: 3.1, mass: 1.25, health: 140 },
 };
 

@@ -12,6 +12,7 @@ const KEYMAP = {
   KeyE: 'enter', KeyF: 'enter',
   KeyH: 'horn', KeyQ: 'horn',
   Escape: 'pause', KeyP: 'pause',
+  KeyT: 'radio', KeyR: 'recover',
 };
 
 export class Input {
@@ -90,7 +91,7 @@ export class Input {
       brake: Math.max(val(6), b(2) ? 1 : 0),
       handbrake: b(1) || b(5),
     };
-    const edges = { enter: b(3), horn: b(4), pause: b(9) };
+    const edges = { enter: b(3), horn: b(4), pause: b(9), radio: b(8), recover: b(13) };
     for (const k in edges) {
       if (edges[k] && !this.pad.prev[k]) this.pressed.add(k);
       this.pad.prev[k] = edges[k];

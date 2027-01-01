@@ -54,6 +54,12 @@ const P = {
   drift: S('M4 17c2.5 0 4-3.5 7.5-3.5S16 17 20 15.5M4.5 10c2.5 0 3.5-3 6.5-3s4 2.7 7.5 2') + D('M18 4.5h3v3.5h-3z'),
   reset: S('M5 12a7 7 0 1 0 2.1-5L4.5 9.5M4.5 4.5v5h5'),
   key: D('M3 7h18v10H3z') + S('M5 7h14l2 2v6l-2 2H5l-2-2V9z') + S('M7 12h10'),
+  // car radio: chamfered set with a tuning dial and a whip aerial
+  radio: D('M4.5 9.5h15l1.5 1.5v7.5l-1.5 1.5h-15L3 18.5V11z') + S('M4.5 9.5h15l1.5 1.5v7.5l-1.5 1.5h-15L3 18.5V11zM7 9.5 17 3.5') + S('M13.5 13h4v3h-4zM6.5 13.5h4M6.5 16h4'),
+  // map with a north chevron
+  map: D('M3.5 5.5 9 3.5l6 2 5.5-2v15L15 20.5l-6-2-5.5 2z') + S('M3.5 5.5 9 3.5l6 2 5.5-2v15L15 20.5l-6-2-5.5 2zM9 3.5v15M15 5.5v15'),
+  // free roam: a road fork
+  roam: D('M10 21.5 11 13l-5-6.5h3.5L12 10l2.5-3.5H18L13 13l1 8.5z') + S('M10 21.5 11 13 6 6.5M14 21.5 13 13l5-6.5M12 10V2.5'),
   pin: D('M6 3h12l2 2v10l-8 6.5L4 15V5z') + S('M6 3h12l2 2v10l-8 6.5L4 15V5z'),
 };
 

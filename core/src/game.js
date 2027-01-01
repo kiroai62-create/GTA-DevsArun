@@ -70,6 +70,28 @@ class Heat {
     this.seen = false;
     this.bust = 0;
     this.minLock = 0; // hot cargo keeps a floor until first escape
+    this.known = null; // where the police believe the player is
+    this.ping = 0;
+    this.hide = 0; // time spent lying low at the safehouse
+  }
+
+  /** Police learn the player's current position (crime reported, spotted, tracked). */
+  report() {
+    const p = this.g.player.pos();
+    this.known = { x: p.x, y: p.y };
+  }
+
+  /** Clear all heat at once (safehouse). */
+  clear() {
+    const had = this.stars > 0;
+    this.value = 0;
+    this.stars = 0;
+    this.evade = 0;
+    this.bust = 0;
+    this.seen = false;
+    this.known = null;
+    this.hide = 0;
+    if (had) this.g.ui.bumpHeat();
   }
 
   get evadeNeeded() {
@@ -82,6 +104,7 @@ class Heat {
     this.value = clamp(this.value + v, 0, 5);
     if (silentFloor) this.value = Math.max(this.value, 2);
     this.stars = Math.floor(this.value + 1e-6);
+    if (this.stars > 0) this.report();
     if (this.stars > before) {
       this.evade = 0;
       this.g.audio.heatUp();
@@ -108,6 +131,13 @@ class Heat {
       if (!seen && d < 560 && g.world.lineOfSight(c.x, c.y, p.x, p.y)) seen = true;
     }
     this.seen = seen;
+    if (seen) this.report();
+    // at four stars and up, dispatch keeps a rough fix on the player even out of sight
+    this.ping -= dt;
+    if (!seen && this.stars >= 4 && this.ping <= 0) {
+      this.ping = 6 - this.stars * 0.6;
+      this.report();
+    }
     if (seen) this.evade = Math.max(0, this.evade - dt * 3);
     else {
       this.evade += dt;
@@ -117,6 +147,7 @@ class Heat {
         this.evade = this.stars > 0 ? this.evadeNeeded * 0.45 : 0;
         if (this.stars === 0) {
           this.value = 0;
+          this.known = null;
           g.audio.heatLost();
           g.ui.toast(t('heatLost'), 'good');
           g.emit('happyMoment', { reason: 'heat_lost' });
@@ -211,6 +242,7 @@ export class GameCore {
     this.audio = new Audio();
     this.audio.musicOn = this.save.data.settings.music;
     this.audio.sfxOn = this.save.data.settings.sfx;
+    this.audio.station = this.save.data.settings.radio;
     if (this.options.muted) this.audio.externalMute = true;
     this.input = new Input(this.container);
     this.input.onAnyInput = () => this.ui.onAnyInput();
@@ -393,9 +425,52 @@ export class GameCore {
     }
   }
 
-  startJob() {
+  // ------------------------------------------------------------ free roam
+  enterFreeRoam() {
+    this.jobs.clear();
+    this.freeRoam = true;
+    this.setState('playing');
+    this.audio.intensity = 0.5;
+    this.offers = this.jobs.makeOffers(3);
+    this.refreshRoute(true);
+    this.ui.onFreeRoam();
+    this.ui.junoMessage(t('junoRoam'));
+  }
+
+  updateFreeRoam(dt) {
+    const p = this.player.pos();
+    for (const o of this.offers) {
+      if (dist(p.x, p.y, o.x, o.y) < 46 && this.player.speed() < 260) {
+        // mission trigger: rolling into a marker starts that job on the spot
+        this.freeRoam = false;
+        this.offers = [];
+        this.startJob({ type: o.type, at: o });
+        return;
+      }
+    }
+    this.routeTimer = (this.routeTimer || 0) - dt;
+    if (this.routeTimer <= 0) this.refreshRoute(false);
+    this.updateInteract();
+  }
+
+  bustInFreeRoam() {
+    const d = this.save.data;
+    const bail = Math.min(d.cash, Math.round((150 + d.cash * 0.12) / 10) * 10);
+    d.cash -= bail;
+    this.save.save();
+    this.audio.bustedHit();
+    this.fx.doFlash(C.coral, 0.35);
+    this.respawnAfterBust();
+    this.ui.toast(t('bustedRoam', { cost: formatCash(bail) }), 'danger', 2.6);
+    this.offers = this.jobs.makeOffers(3);
+    this.refreshRoute(true);
+  }
+
+  startJob(opts) {
     this._jobStartAt = this.simTime;
-    const job = this.jobs.create();
+    this.freeRoam = false;
+    this.offers = [];
+    const job = this.jobs.create(opts);
     this.setState('playing');
     this.audio.intensity = 0.5;
     this.refreshRoute(true);
@@ -406,6 +481,8 @@ export class GameCore {
 
   toMenu() {
     this.jobs.clear();
+    this.freeRoam = false;
+    this.offers = [];
     this.heat.reset();
     for (const c of this.traffic.cars) if (c.isPolice) c.ai.leaving = true;
     this.route = null;
@@ -494,6 +571,10 @@ export class GameCore {
       this.lastResult = null;
       if (after === 'workshop') {
         this.ui.showWorkshop(() => this.startJob());
+        return;
+      }
+      if (after === 'roam') {
+        this.enterFreeRoam();
         return;
       }
       this.startJob();
@@ -629,6 +710,7 @@ export class GameCore {
     s[key] = value;
     if (key === 'music') this.audio.setMusic(value);
     if (key === 'sfx') this.audio.setSfx(value);
+    if (key === 'radio') this.audio.setStation(value);
     this.save.save();
   }
 
@@ -700,7 +782,7 @@ export class GameCore {
       throttle: car ? Math.abs(car.throttle) : 0,
       speedFrac: car ? clamp(car.speed / car.spec.maxSpeed, 0, 1) : 0,
       slip: car && active ? (car.slip > 0 ? car.slip : 0) : 0,
-      sirenDist: active || this.state === 'menu' ? this.traffic.nearestPoliceDist(this.camera.x, this.camera.y) : Infinity,
+      sirenDist: active || this.state === 'menu' ? this.traffic.nearestSirenDist(this.camera.x, this.camera.y) : Infinity,
     });
     if (active) {
       this.audio.intensity = this.heat.stars > 0 ? 1 : 0.5;
@@ -730,12 +812,17 @@ export class GameCore {
     if (!playing || this.state !== 'playing') return;
     const bust = this.heat.update(dt);
     if (bust === 'busted') {
-      this.failJob('busted');
+      if (this.freeRoam) this.bustInFreeRoam();
+      else this.failJob('busted');
       return;
     }
     this.styleChecks(dt);
     this.garageService(dt);
     if (this.state !== 'playing') return;
+    if (this.freeRoam) {
+      this.updateFreeRoam(dt);
+      return;
+    }
     const res = this.jobs.update(dt);
     if (res === 'complete') this.completeJob();
     else if (res === 'timeup') this.failJob('timeup');
@@ -761,8 +848,17 @@ export class GameCore {
       }
     }
     const wantsEnter = this.input.consume('enter');
+    if (this.input.consume('radio')) this.cycleRadio();
+    const wantsRecover = this.input.consume('recover');
     if (pl.car) {
       const car = pl.car;
+      // stuck-vehicle detection: throttle held, going nowhere
+      if (!car.wrecked && Math.abs(car.throttle) > 0.3 && car.speed < 14) pl.stuck = (pl.stuck || 0) + dt;
+      else pl.stuck = Math.max(0, (pl.stuck || 0) - dt * 2);
+      if (wantsRecover && !car.wrecked && car.speed < 60) {
+        this.recoverCar(car);
+        return;
+      }
       if (car.wrecked) {
         car.throttle = 0;
         car.steer = 0;
@@ -797,6 +893,47 @@ export class GameCore {
     }
   }
 
+  /** Put a stuck car back on the nearest clear lane, facing along the road. */
+  recoverCar(car) {
+    const tr = this.traffic;
+    const n = this.world.nearestNode(car.x, car.y);
+    let best = null;
+    let bd = Infinity;
+    const cands = [n, ...n.links.map((id) => this.world.nodes[id])];
+    for (const a of cands) {
+      for (const id of a.links) {
+        const lane = tr.laneAt(a.id, id, 0);
+        for (let s = 60; s < lane.len - 60; s += 30) {
+          const q = tr.laneAt(a.id, id, s);
+          const d = dist(q.x, q.y, car.x, car.y);
+          if (d >= bd) continue;
+          if (!this.world.isFree(q.x, q.y, 16)) continue;
+          if (tr.cars.some((o) => o !== car && dist(o.x, o.y, q.x, q.y) < 56)) continue;
+          bd = d;
+          best = { x: q.x, y: q.y, angle: Math.atan2(q.dy, q.dx) };
+        }
+      }
+    }
+    if (!best) return false;
+    car.x = car.px = best.x;
+    car.y = car.py = best.y;
+    car.angle = car.pangle = best.angle;
+    car.vx = car.vy = car.angVel = 0;
+    this.player.stuck = 0;
+    this.fx.ring(best.x, best.y, C.amber, 50);
+    this.audio.pickup();
+    this.camera.x = best.x;
+    this.camera.y = best.y;
+    return true;
+  }
+
+  cycleRadio() {
+    const name = this.audio.nextStation();
+    this.save.data.settings.radio = this.audio.station;
+    this.save.save();
+    this.ui.toast(name ? `${t('radio')}: ${name}` : `${t('radio')}: ${t('off')}`, '', 1.4);
+  }
+
   nearestEnterable() {
     const ped = this.player.ped;
     let best = null;
@@ -824,7 +961,8 @@ export class GameCore {
       ped.timer = 2.5;
       ped.fleeX = car.x;
       ped.fleeY = car.y;
-      this.heat.add(this.traffic.nearestPoliceDist(car.x, car.y) < 700 ? 1 : 0.4);
+      // a carjacking in front of a cruiser is an instant star; unseen, it is only reported later
+      this.heat.add(this.traffic.policeWitness(car.x, car.y) ? 1.2 : 0.4);
     }
     if (car.parkedSpot) {
       car.parkedSpot.car = null;
@@ -879,7 +1017,8 @@ export class GameCore {
     const pl = this.player;
     let next = null;
     if (pl.car) {
-      if (pl.car.speed < 25 && !pl.car.wrecked && this.simTime - (this._jobStartAt || 0) > 6) next = 'exitCar';
+      if (!pl.car.wrecked && (pl.stuck || 0) > 2.2) next = 'recoverCar';
+      else if (pl.car.speed < 25 && !pl.car.wrecked && this.simTime - (this._jobStartAt || 0) > 6) next = 'exitCar';
     } else {
       const c = this.nearestEnterable();
       if (c) next = c.driver === 'ai' ? 'stealCar' : 'enterCar';
@@ -900,6 +1039,11 @@ export class GameCore {
       if (c.wrecked) {
         c.wreckTime += dt;
         if (c.wreckTime < 6 && this.traffic.inView(c.x, c.y) && Math.random() < 0.3) this.fx.smoke(c.x, c.y, 0, -10, rgba(C.slate, 0.6), 8);
+      } else if (c.healthFrac < 0.4 && Math.random() < (0.4 - c.healthFrac) * 0.9 && this.traffic.inView(c.x, c.y)) {
+        // a damaged engine smokes from under the bonnet
+        const fx = c.x + Math.cos(c.angle) * c.len * 0.3;
+        const fy = c.y + Math.sin(c.angle) * c.len * 0.3;
+        this.fx.smoke(fx, fy, c.vx * 0.2, c.vy * 0.2, rgba(c.healthFrac < 0.2 ? C.ink : C.mist, 0.45), 5);
       }
       const impact = collideCarStatic(c, this.world);
       if (impact > 110) this.onCarImpact(c, null, impact, c._hitNx, c._hitNy);
@@ -944,7 +1088,7 @@ export class GameCore {
           p.angle = Math.atan2(c.vy, c.vx);
           this.audio.thud(p.x, p.y);
           if (c === pl.car && playing) {
-            if (!p._hitByPlayer) this.heat.add(0.5);
+            if (!p._hitByPlayer) this.heat.add(this.traffic.policeWitness(p.x, p.y) ? 1.05 : 0.5);
             p._hitByPlayer = true;
             this.fx.shake(0.15);
             const r = this.jobs.onImpact(0.15);
@@ -990,7 +1134,10 @@ export class GameCore {
         other._ramCool = this.simTime + 1;
         this.heat.add(0.55);
       }
-      if (other && other.isPolice && (a === pl.car ? wreckedB : wreckedA)) this.heat.add(1);
+      if (other && other.isPolice && (a === pl.car ? wreckedB : wreckedA)) {
+        this.heat.add(1);
+        this.traffic.requestBackup();
+      }
       const r = this.jobs.onImpact(impact / 2200);
       if (r === 'fareleft') this.failJob('fareleft');
     }
@@ -1069,6 +1216,19 @@ export class GameCore {
     const g = this.world.garage;
     const pl = this.player;
     const inPad = (x, y) => Math.abs(x - g.carX) < 60 && y > g.doorY && y < g.y + 60;
+    // safehouse: lying low at Juno's with no cruiser in sight clears the heat
+    const me = pl.pos();
+    const heat = this.heat;
+    if (heat.stars > 0 && inPad(me.x, me.y) && !heat.seen && pl.speed() < 60) {
+      heat.hide += dt;
+      if (heat.hide > 1.6) {
+        heat.clear();
+        for (const c of this.traffic.cars) if (c.isPolice && c.ai) c.ai.leaving = true;
+        this.audio.heatLost();
+        this.ui.toast(t('safehouse'), 'good', 2);
+        this.emit('happyMoment', { reason: 'heat_lost' });
+      }
+    } else heat.hide = Math.max(0, heat.hide - dt * 2);
     if (pl.car && !pl.car.wrecked && inPad(pl.car.x, pl.car.y) && pl.car.speed < 90 && pl.car.health < pl.car.maxHealth) {
       pl.car.health = Math.min(pl.car.maxHealth, pl.car.health + pl.car.maxHealth * 0.6 * dt);
       if (!this._repairToast) {
@@ -1100,8 +1260,54 @@ export class GameCore {
   }
 
   // ------------------------------------------------------------ route / target
+  refreshRoamRoute(force) {
+    const p = this.player.pos();
+    const offers = this.offers || [];
+    this.markers = offers.map((o) => ({ x: o.x, y: o.y, r: 46, color: o.color, icon: o.icon }));
+    let best = null;
+    let bd = Infinity;
+    for (const o of offers) {
+      const d = dist(p.x, p.y, o.x, o.y);
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    this.ui.setObjective(t('roamObjective'), C.teal);
+    if (!best) {
+      this.route = null;
+      this.target = null;
+      return;
+    }
+    this.target = { x: best.x, y: best.y, color: best.color };
+    const key = `roam|${Math.round(best.x)}|${Math.round(best.y)}`;
+    if (force || key !== this._fieldKey) {
+      this._fieldKey = key;
+      this.routeField = this.world.flowField(best.x, best.y, this.routeField);
+    }
+    this.route = this.simplifyRoute(this.world.tracePath(this.routeField, p.x, p.y, 260), p, best.x, best.y);
+  }
+
+  simplifyRoute(raw, p, tx, ty) {
+    const out = [{ x: p.x, y: p.y }];
+    for (let k = 1; k < raw.length - 1; k++) {
+      const a = raw[k - 1];
+      const b = raw[k];
+      const c = raw[k + 1];
+      if ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) !== 0) out.push(b);
+    }
+    if (raw.length) out.push(raw[raw.length - 1]);
+    out.push({ x: tx, y: ty });
+    if (out.length > 1 && dist(out[0].x, out[0].y, out[1].x, out[1].y) < 30) out.splice(1, 1);
+    return out;
+  }
+
   refreshRoute(force) {
     this.routeTimer = 0.3;
+    if (this.freeRoam) {
+      this.refreshRoamRoute(force);
+      return;
+    }
     const info = this.jobs.stageInfo();
     if (!info) {
       this.route = null;

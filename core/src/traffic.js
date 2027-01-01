@@ -1,11 +1,30 @@
 // Ambient population: civilian traffic, parked cars, pedestrians, police.
 
 import { Car, Ped } from './entities.js';
-import { clamp, wrapAngle, rand, dist2 } from './util.js';
+import { clamp, wrapAngle, rand, dist2, mix } from './util.js';
 import { CAR_COLORS, PED_COLORS, SKINS, C } from './palette.js';
-import { LANE_OFF, SIDEWALK } from './world.js';
+import { LANE_OFF, SIDEWALK, ROAD_W } from './world.js';
+import { t } from './i18n.js';
 
-const CIV_TYPES = ['sedan', 'sedan', 'hatch', 'hatch', 'coupe', 'van'];
+const CIV_TYPES = ['sedan', 'sedan', 'sedan', 'hatch', 'hatch', 'coupe', 'van', 'truck', 'bike', 'bike'];
+const PARKED_TYPES = ['sedan', 'sedan', 'hatch', 'hatch', 'coupe', 'van', 'bike'];
+// Box trucks carry fleet liveries; everything else uses the civilian paint set.
+const TRUCK_COLORS = [mix(C.mist, C.slate, 0.2), mix(C.amber, C.ink, 0.35), mix(C.teal, C.ink, 0.4)];
+
+// Signal cycle (seconds): north-south green, amber, then east-west green, amber.
+const SIG_GREEN = 7.5;
+const SIG_AMBER = 2;
+const SIG_CYCLE = (SIG_GREEN + SIG_AMBER) * 2;
+
+/** Dispatch tuning per heat level (index = stars). */
+const DISPATCH = [
+  { units: 0, gap: 0 },
+  { units: 1, gap: 4 },
+  { units: 2, gap: 3.2 },
+  { units: 3, gap: 2.6 },
+  { units: 4, gap: 2 },
+  { units: 5, gap: 1.5 },
+];
 
 export class Traffic {
   constructor(game) {
@@ -20,6 +39,16 @@ export class Traffic {
     this.flowTimer = 0;
     this.flow = new Float32Array(this.world.ncols * this.world.nrows);
     this.flowValid = false;
+    this.patrolTimer = 6;
+    this.blockTimer = 12;
+    this.backupUntil = 0;
+    // traffic signals on every junction where three or more roads meet
+    this.signals = [];
+    for (const n of this.world.nodes) {
+      if (n.links.length < 3) continue;
+      n.signal = { offset: ((n.c * 3 + n.r * 5) % 4) * (SIG_CYCLE / 4) };
+      this.signals.push(n);
+    }
     this.rings = this.world.blocks.map((b) => {
       const x = b.x + 12;
       const y = b.y + 12;
@@ -123,8 +152,9 @@ export class Traffic {
       if (d2 < 600 * 600 || d2 > 1350 * 1350) continue;
       if (!force && this.inView(p.x, p.y, 120)) continue;
       if (this.cars.some((c) => dist2(c.x, c.y, p.x, p.y) < 90 * 90)) continue;
-      const car = new Car(rand.pick(CIV_TYPES), p.x, p.y, Math.atan2(p.dy, p.dx), rand.pick(CAR_COLORS));
-      const cruise = rand.range(165, 230);
+      const type = rand.pick(CIV_TYPES);
+      const car = new Car(type, p.x, p.y, Math.atan2(p.dy, p.dx), this.paintFor(type));
+      const cruise = type === 'truck' ? rand.range(140, 170) : type === 'bike' ? rand.range(200, 250) : rand.range(165, 230);
       car.vx = p.dx * cruise * 0.6;
       car.vy = p.dy * cruise * 0.6;
       car.ai = { kind: 'civ', from, to, next: this.chooseNext(from, to), cruise, wait: 0, stuck: 0, spook: 0, honk: 0, ignore: 0, reverse: 0 };
@@ -133,6 +163,40 @@ export class Traffic {
       return car;
     }
     return null;
+  }
+
+  paintFor(type) {
+    return type === 'truck' ? rand.pick(TRUCK_COLORS) : rand.pick(CAR_COLORS);
+  }
+
+  // ------------------------------------------------------------------ signals
+  /** 'go' | 'amber' | 'stop' for traffic entering `node` along a horizontal or vertical road. */
+  lightState(node, horizontal, time = this.g.simTime || 0) {
+    if (!node.signal) return 'go';
+    const ph = (((time + node.signal.offset) % SIG_CYCLE) + SIG_CYCLE) % SIG_CYCLE;
+    const half = SIG_GREEN + SIG_AMBER;
+    const mine = horizontal ? ph >= half : ph < half; // NS runs first in each cycle
+    if (!mine) return 'stop';
+    const local = horizontal ? ph - half : ph;
+    return local < SIG_GREEN ? 'go' : 'amber';
+  }
+
+  /** True if a working, non-leaving unit can see this point (used for witnessed crimes). */
+  policeWitness(x, y, range = 520) {
+    for (const c of this.cars) {
+      if (!c.isPolice || c.wrecked || (c.ai && c.ai.leaving)) continue;
+      if (dist2(c.x, c.y, x, y) < range * range && this.world.lineOfSight(c.x, c.y, x, y)) return true;
+    }
+    return false;
+  }
+
+  /** A cruiser went down: dispatch sends one more unit for a while. */
+  requestBackup() {
+    const now = this.g.simTime || 0;
+    if (this.backupUntil > now) return;
+    this.backupUntil = now + 20;
+    this.policeTimer = 0;
+    this.g.ui.toast(t('backup'), 'danger', 1.6);
   }
 
   spawnPolice() {
@@ -204,8 +268,9 @@ export class Traffic {
       const d = Math.sqrt(dist2(p.x, p.y, f.x, f.y));
       if (d < 260 || d > 650) continue;
       if (this.cars.some((c) => dist2(c.x, c.y, p.x, p.y) < 100 * 100)) continue;
-      const car = new Car(rand.pick(CIV_TYPES), p.x, p.y, Math.atan2(p.dy, p.dx), rand.pick(CAR_COLORS));
-      car.ai = { kind: 'civ', from, to, next: this.chooseNext(from, to), cruise: rand.range(165, 230), wait: 0, stuck: 0, spook: 0, honk: 0, ignore: 0, reverse: 0 };
+      const type = rand.pick(CIV_TYPES);
+      const car = new Car(type, p.x, p.y, Math.atan2(p.dy, p.dx), this.paintFor(type));
+      car.ai = { kind: 'civ', from, to, next: this.chooseNext(from, to), cruise: type === 'truck' ? 150 : rand.range(165, 230), wait: 0, stuck: 0, spook: 0, honk: 0, ignore: 0, reverse: 0 };
       this.cars.push(car);
       added++;
     }
@@ -220,7 +285,8 @@ export class Traffic {
       if (!s.car && d2 < 950 * 950 && !this.inView(s.x, s.y, 40)) {
         if (s.roll === undefined) s.roll = rand();
         if (s.roll < 0.5) {
-          const car = new Car(rand.pick(CIV_TYPES), s.x, s.y, s.angle + (rand() < 0.5 ? 0 : Math.PI), rand.pick(CAR_COLORS));
+          const type = rand.pick(PARKED_TYPES);
+          const car = new Car(type, s.x, s.y, s.angle + (rand() < 0.5 ? 0 : Math.PI), this.paintFor(type));
           car.driver = null;
           car.parkedSpot = s;
           s.car = car;
@@ -264,25 +330,45 @@ export class Traffic {
       }
     }
 
-    // police dispatch
-    const wanted = stars > 0 ? Math.min(6, 1 + stars) : 0;
-    const police = this.cars.filter((c) => c.isPolice && !c.wrecked && !c.ai.leaving);
+    // police dispatch: pursuers scale with heat, plus backup after a cruiser goes down
+    const d = DISPATCH[Math.min(5, stars)];
+    const backup = stars > 0 && this.backupUntil > (g.simTime || 0) ? 1 : 0;
+    const wanted = d.units + backup;
+    const pursuers = this.cars.filter((c) => c.isPolice && !c.wrecked && !c.ai.leaving && !c.ai.patrol && !c.ai.block);
     this.policeTimer -= dt;
-    if (police.length < wanted && this.policeTimer <= 0) {
-      if (this.spawnPolice()) this.policeTimer = Math.max(1.2, 4.5 - stars * 0.7);
+    if (stars > 0 && pursuers.length < wanted && this.policeTimer <= 0) {
+      if (this.spawnPolice()) this.policeTimer = d.gap;
       else this.policeTimer = 0.5;
     }
     if (stars === 0) {
-      for (const p of police) p.ai.leaving = true;
-    } else if (police.length > wanted + 1) {
-      police[police.length - 1].ai.leaving = true;
+      for (const p of pursuers) p.ai.leaving = true;
+    } else {
+      // any patrol unit joins the chase once the heat is on
+      for (const c of this.cars) if (c.isPolice && c.ai && c.ai.patrol) this.toPursuit(c);
+      if (pursuers.length > wanted + 1) pursuers[pursuers.length - 1].ai.leaving = true;
     }
+    // one quiet patrol car cruises the streets while the heat is off
+    if (stars === 0 && g.state === 'playing') {
+      this.patrolTimer -= dt;
+      const patrols = this.cars.filter((c) => c.isPolice && c.ai && c.ai.patrol && !c.wrecked).length;
+      if (patrols < 1 && this.patrolTimer <= 0) {
+        const c = this.spawnPolice();
+        this.patrolTimer = c ? 8 : 0.6;
+        if (c) Object.assign(c.ai, { patrol: true, kind: 'police', cruise: 185, spook: 0, honk: 0, ignore: 0 });
+      }
+    }
+    // roadblocks at four stars and up, placed on the player's way
+    if (stars >= 4 && g.state === 'playing') {
+      this.blockTimer -= dt;
+      if (this.blockTimer <= 0) this.blockTimer = this.placeRoadblock() ? 24 : 3;
+    } else this.blockTimer = Math.min(this.blockTimer, 8);
 
-    // shared flow field toward the player for police pathing
+    // shared flow field toward where the police think the player is
     this.flowTimer -= dt;
     if (stars > 0 && this.flowTimer <= 0) {
       this.flowTimer = 0.5;
-      this.world.flowField(f.x, f.y, this.flow);
+      const k = g.heat.known || f;
+      this.world.flowField(k.x, k.y, this.flow);
       this.flowValid = true;
     }
 
@@ -363,7 +449,7 @@ export class Traffic {
     const nt = this.world.nodes[ai.to];
     const turnDot = ((nb.x - nt.x) * lane.dx + (nb.y - nt.y) * lane.dy) / (Math.abs(nb.x - nt.x) + Math.abs(nb.y - nt.y) || 1);
     const remain = lane.len - t;
-    return { target, remain, turning: turnDot < 0.5 };
+    return { target, remain, turning: turnDot < 0.5, lane };
   }
 
   steerToward(car, tx, ty, targetSpeed, dt) {
@@ -386,13 +472,29 @@ export class Traffic {
       car.handbrake = false;
       return;
     }
-    const { target, remain, turning } = this.followLane(car, dt);
+    const { target, remain, turning, lane } = this.followLane(car, dt);
     let speed = ai.cruise * (ai.spook > 0 ? 1.5 : 1);
     if (ai.spook > 0) ai.spook -= dt;
     if (turning && remain < 140) speed = Math.min(speed, 105);
+    // traffic signals: stop at the line on red, and on amber unless too close to stop
+    ai.atLight = false;
+    const node = this.world.nodes[ai.to];
+    if (node.signal && ai.spook <= 0) {
+      const st = this.lightState(node, lane.dx !== 0);
+      const toLine = remain - (ROAD_W / 2 + 14);
+      const canStop = toLine > car.speed * car.speed / (2 * car.spec.brake * 0.55) - 4;
+      if (toLine > -6 && (st === 'stop' || (st === 'amber' && canStop))) {
+        speed = Math.min(speed, Math.max(0, toLine * 1.7));
+        ai.atLight = toLine < 60;
+      }
+    }
     if (ai.ignore > 0) ai.ignore -= dt;
     const ahead = this.blockingAhead(car, 34 + car.speed * 0.5);
+    ai.queued = false;
     if (ahead.who && ai.ignore <= 0) {
+      const ahAi = ahead.who.ai;
+      const waitingInLine = !!(ahAi && (ahAi.atLight || ahAi.queued));
+      ai.queued = waitingInLine && car.speed < 25;
       const gap = ahead.dist - car.len / 2 - 14;
       const otherSpeed = ahead.who.fwdSpeed !== undefined ? Math.max(0, ahead.who.fwdSpeed) : 0;
       speed = Math.min(speed, gap <= 0 ? 0 : Math.max(0, Math.min(otherSpeed, gap * 2.2)));
@@ -405,7 +507,7 @@ export class Traffic {
             this.g.audio.horn(car.x, car.y, 0.5);
           }
         }
-        if (ai.wait > 3 && !(ahead.who instanceof Ped)) {
+        if (ai.wait > 3 && !(ahead.who instanceof Ped) && !waitingInLine) {
           ai.ignore = 1.6;
           ai.wait = 0;
         }
@@ -416,7 +518,7 @@ export class Traffic {
     car.handbrake = false;
     this.steerToward(car, target.x, target.y, speed, dt);
     // stuck against geometry (e.g. pushed onto a sidewalk)
-    if (car.throttle > 0.2 && car.speed < 8) {
+    if (car.throttle > 0.2 && car.speed < 8 && !ai.atLight && !ai.queued) {
       ai.stuck += dt;
       if (ai.stuck > 2.2) {
         ai.stuck = 0;
@@ -426,10 +528,85 @@ export class Traffic {
     } else ai.stuck = Math.max(0, ai.stuck - dt);
   }
 
+  toPursuit(car) {
+    car.ai.patrol = false;
+    car.ai.searching = false;
+    car.siren = true;
+  }
+
+  /** Two cruisers parked across a junction approach the player is heading for. */
+  placeRoadblock() {
+    const g = this.g;
+    const pl = g.player;
+    const p = pl.pos();
+    const v = pl.vel();
+    const sp = Math.hypot(v.x, v.y);
+    const hx = sp > 40 ? v.x / sp : Math.cos(pl.heading());
+    const hy = sp > 40 ? v.y / sp : Math.sin(pl.heading());
+    const ahead = { x: p.x + hx * 620, y: p.y + hy * 620 };
+    const n = this.world.nearestNode(ahead.x, ahead.y);
+    if (!n || dist2(n.x, n.y, p.x, p.y) < 420 * 420) return false;
+    // block the approach that faces the player
+    let best = null;
+    let bd = -Infinity;
+    for (const id of n.links) {
+      const o = this.world.nodes[id];
+      const dx = Math.sign(o.x - n.x);
+      const dy = Math.sign(o.y - n.y);
+      const score = dx * (p.x - n.x) + dy * (p.y - n.y);
+      if (score > bd) {
+        bd = score;
+        best = { dx, dy };
+      }
+    }
+    if (!best) return false;
+    const off = ROAD_W / 2 + 34;
+    const cx = n.x + best.dx * off;
+    const cy = n.y + best.dy * off;
+    if (this.inView(cx, cy, 40)) return false;
+    const px = -best.dy;
+    const py = best.dx;
+    const ang = Math.atan2(py, px);
+    const placed = [];
+    for (const k of [-1, 1]) {
+      const x = cx + px * k * 21;
+      const y = cy + py * k * 21;
+      if (this.cars.some((c) => dist2(c.x, c.y, x, y) < 40 * 40)) continue;
+      const car = new Car('police', x, y, ang + k * 0.35 + Math.PI / 2 - Math.PI / 2, C.mist);
+      car.ai = { kind: 'police', block: true, life: 45, from: n.id, to: n.links[0], next: n.links[0], cruise: 200, wait: 0, stuck: 0, reverse: 0, revSteer: 0, leaving: false, lost: 0 };
+      car.driver = 'ai';
+      car.siren = true;
+      this.cars.push(car);
+      placed.push(car);
+    }
+    if (placed.length) g.ui.toast(t('roadblock'), 'danger', 1.8);
+    return placed.length > 0;
+  }
+
   drivePolice(car, dt) {
     const ai = car.ai;
     const g = this.g;
     const pl = g.player;
+    if (ai.patrol) {
+      car.siren = false;
+      this.driveCivilian(car, dt);
+      return;
+    }
+    if (ai.block) {
+      car.siren = true;
+      car.throttle = 0;
+      car.steer = 0;
+      car.handbrake = true;
+      ai.life -= dt;
+      const p = pl.pos();
+      const far = dist2(car.x, car.y, p.x, p.y) > 1500 * 1500;
+      if (ai.life <= 0 || far || g.heat.stars < 3) {
+        ai.block = false;
+        ai.leaving = g.heat.stars === 0 || far;
+        car.handbrake = false;
+      }
+      return;
+    }
     car.siren = !ai.leaving;
     if (ai.reverse > 0) {
       ai.reverse -= dt;
@@ -452,6 +629,21 @@ export class Traffic {
     let tx = p.x + pv.x * lead;
     let ty = p.y + pv.y * lead;
     const los = d < 520 && this.world.lineOfSight(car.x, car.y, p.x, p.y);
+    // lost sight: drive to the last known position, then sweep the nearby streets
+    const known = g.heat.known;
+    if (!los && known && !g.heat.seen) {
+      if (!ai.searching && dist2(car.x, car.y, known.x, known.y) < 140 * 140) {
+        ai.searching = true;
+        ai.anchored = false;
+      }
+      if (ai.searching) {
+        if (!ai.anchored) this.anchorToRoad(car);
+        const { target } = this.followLane(car, dt);
+        car.handbrake = false;
+        this.steerToward(car, target.x, target.y, 230, dt);
+        return;
+      }
+    } else if (los) ai.searching = false;
     if (!los && this.flowValid) {
       const path = this.world.tracePath(this.flow, car.x, car.y, 4);
       const pt = path[path.length - 1];
@@ -607,6 +799,16 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.ai && c.ai.kind === 'civ' && dist2(c.x, c.y, x, y) < radius * radius) c.ai.spook = 3;
     }
+  }
+
+  /** Distance to the nearest unit with its siren running (drives the siren audio). */
+  nearestSirenDist(x, y) {
+    let best = Infinity;
+    for (const c of this.cars) {
+      if (!c.isPolice || c.wrecked || !c.siren || (c.ai && c.ai.leaving)) continue;
+      best = Math.min(best, Math.hypot(c.x - x, c.y - y));
+    }
+    return best;
   }
 
   nearestPoliceDist(x, y) {

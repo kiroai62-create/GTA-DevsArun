@@ -2,7 +2,7 @@
 // the GPS route ribbon and tyre marks. Meshes are pooled and reused.
 
 import {
-  Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, PlaneGeometry, BufferGeometry, BufferAttribute,
+  Group, Mesh, InstancedMesh, Object3D, MeshLambertMaterial, MeshBasicMaterial, PlaneGeometry, BufferGeometry, BufferAttribute,
   AdditiveBlending, DoubleSide, GreaterDepth, Color, Sprite, SpriteMaterial, ShaderMaterial, DynamicDrawUsage, BoxGeometry,
 } from 'three';
 import { C } from '../palette.js';
@@ -10,7 +10,7 @@ import { mix, lerp, TAU } from '../util.js';
 import { GeoBuilder, lin, scale3, mix3, UP, S } from './geo.js';
 import { glowTexture, beamTexture, shadowTexture, markerRingTexture, ringTexture, tagPinTexture } from './textures.js';
 
-const HEIGHT = { coupe: 11, sedan: 12.5, hatch: 13.5, van: 18, police: 13 };
+const HEIGHT = { coupe: 11, sedan: 12.5, hatch: 13.5, van: 18, police: 13, truck: 24, bike: 10 };
 
 export class Actors {
   constructor(painter, root) {
@@ -42,7 +42,7 @@ export class Actors {
     this.sirenOff = { coral: new MeshBasicMaterial({ color: new Color(mix(C.coral, C.ink, 0.55)) }), teal: new MeshBasicMaterial({ color: new Color(mix(C.teal, C.ink, 0.55)) }) };
     this.sirenBox = new BoxGeometry(1, 1, 1);
     // x-ray silhouette: drawn only where a building hides the player
-    this.xrayMat = new MeshBasicMaterial({ color: new Color(C.amber), transparent: true, opacity: 0.55, depthWrite: false, depthFunc: GreaterDepth });
+    this.xrayMat = new MeshBasicMaterial({ color: new Color(C.amber), transparent: true, opacity: 0.4, depthWrite: false, depthFunc: GreaterDepth });
     this.ringTex = ringTexture();
     this.playerRing = new Mesh(this.plane, new MeshBasicMaterial({ map: this.ringTex, transparent: true, depthWrite: false, color: new Color(C.amber) }));
     this.playerRing.visible = false;
@@ -52,18 +52,68 @@ export class Actors {
     this.markerCache = new Map();
     this.buildRoute();
     this.buildSkids();
+    this.buildSignals();
+  }
+
+  // ------------------------------------------------------------ traffic signals
+  buildSignals() {
+    const heads = this.painter.signalHeads();
+    this.heads = heads;
+    const n = heads.length;
+    const poleGeo = new BoxGeometry(1.6, 22, 1.6);
+    poleGeo.translate(0, 11, 0);
+    const poles = new InstancedMesh(poleGeo, new MeshLambertMaterial({ color: new Color(mix(C.ink, C.slate, 0.6)) }), n);
+    const houseGeo = new BoxGeometry(5, 6, 5);
+    houseGeo.translate(0, 24, 0);
+    const houses = new InstancedMesh(houseGeo, new MeshLambertMaterial({ color: new Color(mix(C.ink, C.slate, 0.35)) }), n);
+    const lensGeo = new BoxGeometry(3.4, 1.2, 3.4);
+    lensGeo.translate(0, 27.6, 0);
+    this.lenses = new InstancedMesh(lensGeo, new MeshBasicMaterial({ color: 0xffffff }), n);
+    const dummy = new Object3D();
+    heads.forEach((h, k) => {
+      dummy.position.set(h.x, 0, h.y);
+      dummy.updateMatrix();
+      poles.setMatrixAt(k, dummy.matrix);
+      houses.setMatrixAt(k, dummy.matrix);
+      this.lenses.setMatrixAt(k, dummy.matrix);
+      this.lenses.setColorAt(k, new Color(C.coral));
+    });
+    for (const m of [poles, houses, this.lenses]) {
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+      this.root.add(m);
+    }
+    this.lensState = new Array(n).fill('');
+    this.lensCols = { go: new Color(mix(C.teal, C.mist, 0.2)), amber: new Color(C.amber), stop: new Color(C.coral) };
+  }
+
+  syncSignals(game) {
+    if (!this.lenses || !game.traffic.lightState) return;
+    let dirty = false;
+    for (let k = 0; k < this.heads.length; k++) {
+      const h = this.heads[k];
+      const st = game.traffic.lightState(h.node, h.horizontal);
+      if (st === this.lensState[k]) continue;
+      this.lensState[k] = st;
+      this.lenses.setColorAt(k, this.lensCols[st]);
+      dirty = true;
+    }
+    if (dirty) this.lenses.instanceColor.needsUpdate = true;
   }
 
   // ------------------------------------------------------------ vehicles
-  carGeometry(type, len, wid, color, wrecked, player) {
-    const key = `${type}|${color}|${wrecked ? 1 : 0}|${player ? 1 : 0}`;
+  carGeometry(type, len, wid, color, wrecked, player, damaged = false) {
+    const key = `${type}|${color}|${wrecked ? 1 : 0}|${player ? 1 : 0}|${damaged ? 1 : 0}`;
     if (this.carGeo.has(key)) return this.carGeo.get(key);
+    if (type === 'bike') return this.cacheGeo(key, this.bikeGeometry(len, wid, color, wrecked));
+    if (type === 'truck') return this.cacheGeo(key, this.truckGeometry(len, wid, color, wrecked, damaged));
     const gb = new GeoBuilder();
     const H = HEIGHT[type] || 12;
     const L = len / 2;
     const Wd = wid / 2;
     let paint = lin(color);
     if (wrecked) paint = mix3(scale3(paint, 0.35), lin(C.ink), 0.3);
+    else if (damaged) paint = scale3(paint, 0.82);
     const paintDark = scale3(paint, 0.7);
     const glass = wrecked ? lin(C.ink) : lin(mix(C.ink, C.slate, 0.55));
     const glassLit = lin(mix(C.slate, C.teal, 0.22));
@@ -122,9 +172,99 @@ export class Actors {
       gb.wheel(sx, wr, -Wd - 0.8, -Wd + 2.4, wr, tyre, hub);
       gb.wheel(sx, wr, Wd + 0.8, Wd - 2.4, wr, tyre, hub);
     }
+    if (damaged && !wrecked) this.dents(gb, L, Wd, belt, paint);
     const geo = gb.build();
     this.carGeo.set(key, geo);
     return geo;
+  }
+
+  cacheGeo(key, geo) {
+    this.carGeo.set(key, geo);
+    return geo;
+  }
+
+  /** Crumpled bonnet, scraped flanks and a cracked light: reads as "this car has been in a fight". */
+  dents(gb, L, Wd, belt, paint) {
+    const crease = scale3(paint, 0.55);
+    const scrape = lin(mix(C.slate, C.mist, 0.35));
+    gb.box(L * 0.55, -Wd * 0.7, L - 0.5, -Wd * 0.1, belt, belt + 0.6, crease);
+    gb.box(L * 0.7, Wd * 0.2, L - 1, Wd * 0.6, belt - 0.3, belt + 0.4, crease);
+    gb.box(-L * 0.3, -Wd - 0.15, L * 0.2, -Wd + 0.1, belt * 0.55, belt * 0.75, scrape);
+    gb.box(-L * 0.8, Wd - 0.1, -L * 0.35, Wd + 0.15, belt * 0.5, belt * 0.7, scrape);
+  }
+
+  truckGeometry(len, wid, color, wrecked, damaged) {
+    const gb = new GeoBuilder();
+    const L = len / 2;
+    const Wd = wid / 2;
+    let paint = lin(color);
+    if (wrecked) paint = mix3(scale3(paint, 0.35), lin(C.ink), 0.3);
+    else if (damaged) paint = scale3(paint, 0.82);
+    const boxCol = wrecked ? scale3(lin(C.slate), 0.6) : lin(mix(C.mist, C.slate, 0.2));
+    const trim = lin(mix(C.ink, C.slate, 0.35));
+    const glass = lin(mix(C.slate, C.teal, 0.22));
+    const tyre = lin(mix(C.ink, C.slate, 0.15));
+    const hub = lin(mix(C.slate, C.mist, 0.45));
+    const cab = len * 0.27;
+    const cx0 = L - cab;
+    gb.box(-L + 1, -Wd + 1, L - 1, Wd - 1, 2.5, 5, trim);
+    // cab with a raked windscreen
+    gb.box(cx0, -Wd + 0.5, L - 3, Wd - 0.5, 5, 17, paint, { s: scale3(paint, 0.75), w: scale3(paint, 0.8) });
+    gb.quad([L - 3, 9, -Wd + 1.5], [L - 3, 9, Wd - 1.5], [L - 6, 17, Wd - 1.5], [L - 6, 17, -Wd + 1.5], norm([8, 3, 0]), glass);
+    gb.box(L - 3, -Wd + 0.5, L, Wd - 0.5, 4.5, 9, paint);
+    gb.box(cx0 + 1, -Wd * 0.6, L - 7, Wd * 0.6, 17, 18.5, scale3(paint, 0.9));
+    // cargo box with ribs and a livery band
+    gb.box(-L, -Wd, cx0 - 1.5, Wd, 5, 24, boxCol, { s: scale3(boxCol, 0.78), w: scale3(boxCol, 0.86), top: scale3(boxCol, 1.05) });
+    const rib = scale3(boxCol, 0.8);
+    for (let x = -L + 5; x < cx0 - 3; x += 7) gb.box(x, -Wd + 0.5, x + 1.2, Wd - 0.5, 24, 24.6, rib);
+    gb.box(-L + 2, -Wd - 0.15, cx0 - 4, -Wd + 0.1, 11, 16, paint);
+    gb.box(-L + 2, Wd - 0.1, cx0 - 4, Wd + 0.15, 11, 16, paint);
+    gb.box(-L - 0.3, -Wd + 2, -L + 0.1, Wd - 2, 6, 23, scale3(boxCol, 0.7)); // roller door
+    const wr = 4.6;
+    for (const sx of [L * 0.66, -L * 0.42, -L * 0.7]) {
+      gb.wheel(sx, wr, -Wd - 0.6, -Wd + 2.6, wr, tyre, hub);
+      gb.wheel(sx, wr, Wd + 0.6, Wd - 2.6, wr, tyre, hub);
+    }
+    if (damaged && !wrecked) this.dents(gb, L, Wd, 9, paint);
+    return gb.build();
+  }
+
+  bikeGeometry(len, wid, color, wrecked) {
+    const gb = new GeoBuilder();
+    const L = len / 2;
+    let paint = lin(color);
+    if (wrecked) paint = mix3(scale3(paint, 0.35), lin(C.ink), 0.3);
+    const tyre = lin(mix(C.ink, C.slate, 0.15));
+    const hub = lin(mix(C.slate, C.mist, 0.5));
+    const metal = lin(mix(C.slate, C.mist, 0.45));
+    const seat = lin(mix(C.ink, C.slate, 0.3));
+    const r = 4.2;
+    for (const sx of [L - r, -L + r]) gb.wheel(sx, r, -1.3, 1.3, r, tyre, hub, 10);
+    gb.box(-L * 0.55, -1.6, L * 0.55, 1.6, 4, 7.5, metal); // frame and engine
+    gb.box(-L * 0.05, -2.6, L * 0.42, 2.6, 7.5, 10, paint, { top: scale3(paint, 1.12) }); // tank
+    gb.box(-L * 0.62, -2.2, -L * 0.02, 2.2, 8, 9.6, seat);
+    gb.box(-L * 0.9, -1.8, -L * 0.55, 1.8, 7, 9.2, paint); // tail
+    gb.box(L * 0.5, -1.2, L * 0.62, 1.2, 6, 12, metal); // forks
+    gb.box(L * 0.44, -5.2, L * 0.56, 5.2, 12, 12.8, lin(C.ink)); // handlebar
+    return gb.build();
+  }
+
+  riderGeometry(color, skin) {
+    const key = `rider|${color}|${skin}`;
+    if (this.carGeo.has(key)) return this.carGeo.get(key);
+    const gb = new GeoBuilder();
+    const shirt = lin(color);
+    const legs = lin(mix(C.ink, C.slate, 0.45));
+    const helmet = lin(mix(C.ink, C.slate, 0.55));
+    gb.box(-5, -3.4, 2, -1, 7, 10.5, legs);
+    gb.box(-5, 1, 2, 3.4, 7, 10.5, legs);
+    gb.box(-5.5, -3.8, -0.5, 3.8, 10.5, 17.5, shirt, { top: scale3(shirt, 1.1) });
+    gb.box(-1, -4.6, 5.5, -3, 14, 15.6, scale3(shirt, 0.85)); // arms to the bars
+    gb.box(-1, 3, 5.5, 4.6, 14, 15.6, scale3(shirt, 0.85));
+    gb.box(-4.8, -2.4, 0, 2.4, 17.5, 22, helmet);
+    gb.box(-0.2, -1.8, 0.4, 1.8, 18.5, 20.5, lin(mix(C.teal, C.ink, 0.4))); // visor
+    void skin;
+    return this.cacheGeo(key, gb.build());
   }
 
   lightGeometry(type, len, wid) {
@@ -134,10 +274,17 @@ export class Actors {
     const L = len / 2;
     const Wd = wid / 2;
     const H = HEIGHT[type] || 12;
-    const y0 = H * 0.3;
-    const y1 = H * 0.46;
+    const y0 = type === 'truck' ? 5.5 : H * 0.3;
+    const y1 = type === 'truck' ? 8.5 : H * 0.46;
     const head = lin(mix(C.mist, C.amber, 0.12));
     const tail = lin(mix(C.coral, C.ink, 0.35));
+    if (type === 'bike') {
+      gb.box(L * 0.55, -1.4, L * 0.72, 1.4, 9, 11, head);
+      gb.box(-L * 0.95, -1, -L * 0.85, 1, 8, 9.2, tail);
+      const geo = gb.build();
+      this.lightGeo.set(key, geo);
+      return geo;
+    }
     gb.box(L - 0.2, -Wd + 1.2, L + 0.5, -Wd + 5, y0, y1, head);
     gb.box(L - 0.2, Wd - 5, L + 0.5, Wd - 1.2, y0, y1, head);
     gb.box(-L - 0.5, -Wd + 1, -L + 0.2, -Wd + 5.5, y0, y1, tail);
@@ -168,7 +315,13 @@ export class Actors {
     brake.position.set(-car.len / 2 - 5, 0.6, 0);
     brake.renderOrder = 2;
     g.add(brake);
-    const parts = { body, lights, beam, brake, shadow, sirens: null, key: '', xray: null };
+    const parts = { body, lights, beam, brake, shadow, sirens: null, key: '', xray: null, rider: null };
+    if (car.type === 'bike') {
+      const rider = new Mesh(this.riderGeometry(isPlayer ? C.amber : mix(C.slate, C.mist, 0.3), ''), this.bodyMat);
+      g.add(rider);
+      parts.rider = rider;
+      shadow.scale.set(car.len + 8, 1, 16);
+    }
     if (isPlayer) {
       const xray = new Mesh(body.geometry, this.xrayMat);
       xray.renderOrder = 40;
@@ -207,10 +360,11 @@ export class Actors {
       this.live.set(car, g);
     }
     const u = g.userData;
-    const wkey = car.wrecked ? 'w' : 'ok';
+    const damaged = !car.wrecked && car.healthFrac < 0.5;
+    const wkey = car.wrecked ? 'w' : damaged ? 'd' : 'ok';
     if (u.key !== wkey) {
       u.key = wkey;
-      u.body.geometry = this.carGeometry(car.type, car.len, car.wid, car.color, car.wrecked, isPlayer);
+      u.body.geometry = this.carGeometry(car.type, car.len, car.wid, car.color, car.wrecked, isPlayer, damaged);
       u.lights.visible = !car.wrecked;
       if (u.xray) u.xray.geometry = u.body.geometry;
     }
@@ -228,6 +382,12 @@ export class Actors {
     u.body.rotation.x = roll;
     u.body.rotation.z = car.braking && car.speed > 60 ? -0.025 : car.throttle > 0.5 && car.speed < 200 ? 0.02 : 0;
     const driven = !car.wrecked && (car.driver !== null || car === game.player.car);
+    if (u.rider) {
+      u.rider.visible = driven;
+      // riders lean into corners
+      u.rider.rotation.x = -(car.steer || 0) * Math.min(1, car.speed / 300) * 0.3;
+      u.body.rotation.x = u.rider.rotation.x * 0.8;
+    }
     u.beam.visible = driven;
     u.brake.visible = driven && !!car.braking && car.speed > 8;
     if (u.sirens) {
@@ -335,6 +495,7 @@ export class Actors {
       if (!this.pool.has(k)) this.pool.set(k, []);
       this.pool.get(k).push(g);
     }
+    this.syncSignals(game);
     this.syncMarkers(game, time);
     this.syncRoute(game, time);
     this.syncSkids(game);
