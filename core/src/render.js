@@ -1681,12 +1681,13 @@ export class Renderer {
     }
   }
 
-  drawOffscreenArrow(ctx, game) {
+  drawOffscreenArrow(ctx, game, project) {
     const tgt = game.target;
     if (!tgt || game.state !== 'playing') return;
     const cam = game.camera;
-    const sx = (tgt.x - cam.x) * cam.zoom + this.w / 2;
-    const sy = (tgt.y - cam.y) * cam.zoom + this.h / 2;
+    let sx = (tgt.x - cam.x) * cam.zoom + this.w / 2;
+    let sy = (tgt.y - cam.y) * cam.zoom + this.h / 2;
+    if (project) [sx, sy] = project(tgt.x, tgt.y);
     // keep the arrow inside the play area, clear of the top HUD row
     const m = 56;
     const top = Math.min(this.h * 0.3, 120);

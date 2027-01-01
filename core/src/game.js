@@ -4,6 +4,7 @@ import { World } from './world.js';
 import { Traffic } from './traffic.js';
 import { Car, Ped, collideCarStatic, collideCars, collidePedCar, CAR_TYPES } from './entities.js';
 import { Renderer } from './render.js';
+import { Renderer3D } from './render3d.js';
 import { carSprite } from './sprites.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -205,7 +206,7 @@ export class GameCore {
     this.world = new World();
     progress(65);
     await frame();
-    this.renderer = new Renderer(this.ui.canvas, this.world);
+    this.renderer = this.makeRenderer();
     this.fx = new Fx();
     this.audio = new Audio();
     this.audio.musicOn = this.save.data.settings.music;
@@ -636,6 +637,25 @@ export class GameCore {
     this.audio.setMusic(this.save.data.settings.music);
     this.audio.setSfx(this.save.data.settings.sfx);
     this.ui.showMenu();
+  }
+
+  /** WebGL city when the device supports it; the 2D renderer otherwise. */
+  makeRenderer() {
+    const want = this.options.renderer || (typeof location !== 'undefined' && /[?&]renderer=2d/.test(location.search) ? '2d' : '3d');
+    if (want !== '2d') {
+      try {
+        const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+        const lowPower = coarse || (navigator.hardwareConcurrency || 8) <= 4;
+        return new Renderer3D(this.ui.canvas, this.world, { lowPower });
+      } catch (err) {
+        // a canvas that tried WebGL cannot give a 2D context: swap in a fresh one
+        const fresh = this.ui.canvas.cloneNode(false);
+        this.ui.canvas.replaceWith(fresh);
+        this.ui.canvas = fresh;
+        this.rendererError = String((err && err.message) || err);
+      }
+    }
+    return new Renderer(this.ui.canvas, this.world);
   }
 
   // ------------------------------------------------------------ main loop

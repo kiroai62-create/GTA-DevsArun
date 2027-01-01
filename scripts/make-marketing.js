@@ -50,9 +50,13 @@ async function frame(page, port, w, h, scene) {
       cop.vx = 380;
     }
     g.save.data.cash = 12450;
+    // snap the camera onto the chase (the 3D renderer otherwise eases in from the menu shot)
+    g.camera.x = x + 60;
+    g.camera.y = y;
+    if (g.renderer.kind === '3d') g.renderer.blend = 1;
   }, scene);
-  await page.waitForTimeout(900);
-  await page.addStyleTag({ content: '.hud,.touch-ui,.screen{display:none!important}' });
+  await page.waitForTimeout(1600);
+  await page.addStyleTag({ content: '.hud,.touch-ui,.screen,.qr-overlay{display:none!important}' });
   await page.waitForTimeout(100);
   return (await page.screenshot({ type: 'png' })).toString('base64');
 }

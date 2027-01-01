@@ -1,11 +1,12 @@
 # Quayside Rush
 
-A top-down getaway-driver game for the browser. You drive for Juno, a fixer in the harbor city of Port Halden: run parcels, ferry passengers and move hot cargo against the clock, shake off the police, and spend your pay on tuning in Juno's workshop.
+A 3D getaway-driver game for the browser. You drive for Juno, a fixer in the harbor city of Port Halden: run parcels, ferry passengers and move hot cargo against the clock, shake off the police, and spend your pay on tuning in Juno's workshop.
 
 ![Cover](marketing/cover-1280x720.png)
 
 ## What's in the game
 
+- **A lit 3D night city** (WebGL via three.js): office towers with lit floors, old-town rows with shopfronts and awnings, gabled hillside houses, rooftop plant, billboards, helipads, a working gantry crane, animated harbor water with lamp reflections, and a chase camera that eases in from slow skyline shots behind the menu. Devices without WebGL2 get the full game on the 2D renderer automatically (`?renderer=2d` forces it).
 - **One hand-built city** (generated from a fixed seed, so it is the same every time): downtown towers, old-town rows, hillside houses, a park, a civic plaza, a container yard with a gantry crane, docks, piers and the waterfront.
 - **Living streets**: lane-following traffic that yields, honks and gets spooked; pedestrians on every sidewalk; parked cars you can take.
 - **Drive or walk**: get out anywhere, take any civilian car (taking an occupied one draws heat), and repair at Juno's garage.
@@ -22,6 +23,8 @@ The game has no weapons. It keeps the genre's open-city chase loop without the v
 ```
 core/                 platform-agnostic game (no portal SDK references)
   src/                engine, simulation, UI, audio (all synthesized), i18n
+  src/render3d.js, src/r3d/   WebGL renderer (city, vehicles, people, water, route)
+  src/render.js       2D renderer: fallback, ground baking, minimap and overlay
   assets/             fonts (OFL), icon
   index.html          standalone page
 platforms/<name>/     index.html + wrapper.js (+ config) per portal; dist/ is built, gitignored
@@ -60,10 +63,13 @@ node tests/flows.js                     # every job type, bust, time-up, rewarde
 node tests/platforms.js                 # SDK call sequence per wrapper (mocked) + boot with live SDKs
 node tests/autodrive.js                 # autopilot drives jobs through traffic to check timer fairness
 node tests/smoke.js build/core 800 450  # screenshots at a given size (add 1 for touch)
+node tests/probe3d.js                   # 3D boot, self-tests (window.__omGame.runSelfTests) and chase screenshots
 node scripts/serve.js platforms/crazygames/dist 8080
 ```
 
 ## Credits
 
 - Fonts: [Sofia Sans Extra Condensed](https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed) (display) and [Sofia Sans](https://fonts.google.com/specimen/Sofia+Sans) (text), SIL Open Font License 1.1 (license files ship with the fonts).
+- 3D rendering: [three.js](https://threejs.org), MIT License (`assets/LICENSE-three.txt`).
+- Built following the game production workflow of the OpenGame `game` skill (plan in `design/plan.md`).
 - All art, icons, music and sound effects are original to this project and generated in code.

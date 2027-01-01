@@ -11,5 +11,8 @@
   "devDependencies": {
     "esbuild": "^0.24.2",
     "playwright": "1.49"
+  },
+  "dependencies": {
+    "three": "0.188.0"
   }
 }

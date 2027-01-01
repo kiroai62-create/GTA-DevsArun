@@ -1,0 +1,41 @@
+// Boots the test build, starts a job, drives briefly, and prints renderer state,
+// self-tests, console errors and three screenshots (menu, chase, on-foot).
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const dir = process.argv[2] || 'build/test-core';
+const w = +process.argv[3] || 1280, h = +process.argv[4] || 720;
+const out = path.join(__dirname, 'out', 'probe');
+fs.mkdirSync(out, { recursive: true });
+(async () => {
+  const port = 9700 + Math.floor(Math.random() * 90);
+  const srv = spawn('node', [path.join(__dirname, '..', 'scripts', 'serve.js'), dir, String(port)], { stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 500));
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: w, height: h } });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push('page: ' + e.message));
+  p.on('console', (m) => m.type() === 'error' && errs.push('console: ' + m.text()));
+  await p.goto(`http://127.0.0.1:${port}/`);
+  await p.waitForSelector('.menu.is-open', { timeout: 30000 });
+  await p.waitForTimeout(2500);
+  await p.screenshot({ path: path.join(out, `${w}x${h}-menu.png`) });
+  console.log('menu', JSON.stringify(await p.evaluate(() => window.__omGame.getState())));
+  await p.click('[data-a="play"]');
+  await p.waitForTimeout(2500);
+  await p.keyboard.down('KeyW');
+  await p.waitForTimeout(1800);
+  await p.keyboard.down('KeyD');
+  await p.waitForTimeout(500);
+  await p.keyboard.up('KeyD');
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: path.join(out, `${w}x${h}-chase.png`) });
+  await p.keyboard.up('KeyW');
+  const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(n / 2); }; requestAnimationFrame(f); }));
+  console.log('fps', fps, JSON.stringify(await p.evaluate(() => window.__omGame.getState())));
+  console.log('tests', JSON.stringify(await p.evaluate(() => window.__omGame.runSelfTests())));
+  console.log('errors', JSON.stringify(errs.slice(0, 8)));
+  await b.close();
+  srv.kill();
+})();

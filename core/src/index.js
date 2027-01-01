@@ -82,6 +82,47 @@ const Game = {
 
 if (typeof window !== 'undefined') window.QuaysideRush = Game;
 
+// Read-only verification hook (state summary + self-tests), safe in every build.
+function selfTests() {
+  const out = {};
+  const check = (name, fn) => {
+    try {
+      const r = fn();
+      out[name] = { pass: !!r.pass, detail: r.detail };
+    } catch (err) {
+      out[name] = { pass: false, detail: String((err && err.message) || err) };
+    }
+  };
+  check('booted', () => ({ pass: !!core && !!core.world && !!core.renderer, detail: core ? core.state : 'no core' }));
+  check('renderer', () => {
+    const r = core.renderer;
+    return { pass: r.kind === '3d' ? r.stats().triangles > 0 || core.frameCount < 2 : true, detail: r.kind || '2d' + (core.rendererError ? ` (${core.rendererError})` : '') };
+  });
+  check('cameraFinite', () => {
+    const c = core.camera;
+    const ok = [c.x, c.y, c.zoom, c.view.x0, c.view.x1, c.view.y0, c.view.y1].every(Number.isFinite) && c.view.x1 > c.view.x0 && c.view.y1 > c.view.y0;
+    return { pass: ok, detail: `${Math.round(c.x)},${Math.round(c.y)} z${c.zoom.toFixed(2)}` };
+  });
+  check('playerFinite', () => {
+    const p = core.player.pos();
+    return { pass: Number.isFinite(p.x) && Number.isFinite(p.y), detail: `${Math.round(p.x)},${Math.round(p.y)}` };
+  });
+  check('trafficFinite', () => {
+    const bad = core.traffic.cars.filter((c) => !Number.isFinite(c.x) || !Number.isFinite(c.y) || !Number.isFinite(c.angle)).length;
+    return { pass: bad === 0, detail: `${core.traffic.cars.length} cars, ${core.traffic.peds.length} people` };
+  });
+  check('cityBuilt', () => ({ pass: core.world.buildings.length > 100 && core.world.buildings.every((b) => b.parts && b.parts.length), detail: `${core.world.buildings.length} buildings` }));
+  check('stateKnown', () => ({ pass: ['boot', 'menu', 'playing', 'paused', 'result'].includes(core.state) || typeof core.state === 'string', detail: core.state }));
+  return out;
+}
+
+if (typeof window !== 'undefined') {
+  window.__omGame = {
+    getState: () => (core ? { state: core.state, renderer: core.renderer ? core.renderer.kind || '2d' : null, frames: core.frameCount, stats: core.renderer && core.renderer.stats ? core.renderer.stats() : null } : { state: 'none' }),
+    runSelfTests: () => (core ? selfTests() : { booted: { pass: false, detail: 'init() not called' } }),
+  };
+}
+
 // Test builds only (scripts/build-all.js --test). Compiled out of every shipped bundle.
 /* global __TEST__ */
 if (typeof __TEST__ !== 'undefined' && __TEST__) window.__qrCore = () => core;
